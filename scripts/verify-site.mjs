@@ -238,7 +238,9 @@ async function run() {
       assert.match(html, /<link rel="canonical" href="https:\/\/www\.bishweshwar\.com/, `Missing canonical link on ${route}`);
       assert.match(html, /<meta property="og:title"/, `Missing og:title on ${route}`);
       assert.match(html, /<meta property="og:description"/, `Missing og:description on ${route}`);
-      assert.match(html, /<meta property="og:image"/, `Missing og:image on ${route}`);
+      assert.match(html, /<meta property="og:image" content="https:\/\/www\.bishweshwar\.com\/og-image\.png"/, `Expected PNG og:image on ${route}`);
+      assert.match(html, /<meta property="og:image:width" content="1200"/, `Missing og:image:width on ${route}`);
+      assert.match(html, /<meta property="og:image:height" content="630"/, `Missing og:image:height on ${route}`);
       assert.match(html, /<meta property="og:url"/, `Missing og:url on ${route}`);
       assert.match(html, /<meta name="twitter:card"/, `Missing twitter:card on ${route}`);
     }
@@ -249,10 +251,24 @@ async function run() {
     assert.match(mapHtml, /"@type":"LearningResource"/, 'Missing LearningResource JSON-LD on /learn/interview-map/');
 
     // Verify public assets return 200
-    for (const asset of ['/theme-init.js', '/site.webmanifest', '/og-image.svg', '/favicon.svg', '/robots.txt', '/sitemap.xml', '/sitemap-index.xml']) {
+    for (const asset of ['/theme-init.js', '/site.webmanifest', '/og-image.png', '/apple-touch-icon.png', '/favicon.svg', '/robots.txt', '/sitemap.xml', '/sitemap-index.xml']) {
       const res = await fetch(`${baseUrl}${asset}`);
       assert.equal(res.status, 200, `Expected HTTP 200 for asset ${asset}, got ${res.status}`);
     }
+
+    // Verify robots.txt and sitemap-index.xml contents
+    const robotsTxt = await (await fetch(`${baseUrl}/robots.txt`)).text();
+    assert.match(
+      robotsTxt,
+      /^Sitemap:\s*https:\/\/www\.bishweshwar\.com\/sitemap-index\.xml$/m,
+      'robots.txt must declare canonical sitemap-index.xml'
+    );
+    const sitemapIndexXml = await (await fetch(`${baseUrl}/sitemap-index.xml`)).text();
+    assert.match(
+      sitemapIndexXml,
+      /https:\/\/www\.bishweshwar\.com\/sitemap-0\.xml/,
+      'sitemap-index.xml must reference canonical sitemap-0.xml'
+    );
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

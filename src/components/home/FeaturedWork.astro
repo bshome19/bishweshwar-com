@@ -1,0 +1,242 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  featuredProjects: CollectionEntry<'projects'>[];
+  featuredLabs: CollectionEntry<'labs'>[];
+}
+
+const { featuredProjects, featuredLabs } = Astro.props;
+---
+
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="badge badge-cyan">PORTFOLIO</span>
+        <h2 class="section-title">Featured Engineering Projects</h2>
+      </div>
+      <a href="/projects" class="section-link">View all projects &rarr;</a>
+    </div>
+
+    <div class="work-grid">
+      {featuredProjects.map((project) => (
+        <article class="card card-interactive work-card">
+          <div class="work-card-header">
+            <span class="badge badge-cyan">{project.data.category}</span>
+            {project.data.status === 'active' && <span class="badge badge-active">Active</span>}
+          </div>
+
+          <h3 class="work-title">
+            <a href={`/projects/${project.slug}`}>{project.data.title}</a>
+          </h3>
+
+          <p class="work-desc">{project.data.description}</p>
+
+          {project.data.metrics && (
+            <ul class="project-metrics">
+              {project.data.metrics.slice(0, 3).map((m) => (
+                <li>&bull; {m}</li>
+              ))}
+            </ul>
+          )}
+
+          <div class="work-footer">
+            <div class="tech-pills">
+              {project.data.technologies.slice(0, 4).map((tech) => (
+                <span class="badge">{tech}</span>
+              ))}
+            </div>
+            <div class="project-links">
+              {project.data.github && (
+                <a href={project.data.github} target="_blank" rel="noopener noreferrer" class="code-link" aria-label="GitHub Repository">
+                  GitHub ↗
+                </a>
+              )}
+              <a href={`/projects/${project.slug}`} class="details-link">
+                Case Study &rarr;
+              </a>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<slot />
+
+<section class="section section-labs">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="badge badge-purple">LABORATORY</span>
+        <h2 class="section-title">Experiments &amp; Technical Labs</h2>
+      </div>
+      <a href="/labs" class="section-link">Explore all labs &rarr;</a>
+    </div>
+
+    <p class="section-subtitle">
+      In-depth technical experiments across concurrency, quantum superposition, distributed failover, and AST analysis.
+    </p>
+
+    <div class="work-grid">
+      {featuredLabs.map((lab) => (
+        <article class="card card-interactive work-card">
+          <div class="work-card-header">
+            <span class="badge badge-purple">{lab.data.category.toUpperCase()}</span>
+            <span class="badge">{lab.data.status}</span>
+          </div>
+          <h3 class="work-title">
+            <a href={`/labs/${lab.data.category}/${lab.slug.split('/').pop()}`}>{lab.data.title}</a>
+          </h3>
+          <p class="work-desc">{lab.data.description}</p>
+          <div class="work-footer">
+            <div class="tech-pills">
+              {lab.data.technologies.slice(0, 3).map((t) => (
+                <span class="badge">{t}</span>
+              ))}
+            </div>
+            <a href={`/labs/${lab.data.category}/${lab.slug.split('/').pop()}`} class="details-link">
+              Inspect Lab &rarr;
+            </a>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .section {
+    padding: 4.5rem 0;
+  }
+
+  .section-labs {
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .section-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
+    margin-bottom: 2.25rem;
+  }
+
+  .section-title {
+    margin: 0.5rem 0 0;
+  }
+
+  .section-subtitle {
+    font-size: 1.05rem;
+    color: var(--text-secondary);
+    max-width: 700px;
+    margin-top: -1.25rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .section-link {
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--accent-primary);
+  }
+
+  .work-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  @media (min-width: 768px) {
+    .work-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .work-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .work-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+
+  .work-title {
+    font-size: 1.25rem;
+    margin: 0 0 0.75rem;
+    line-height: 1.35;
+  }
+
+  .work-title a {
+    color: var(--text-primary);
+    text-decoration: none;
+  }
+
+  .work-title a:hover {
+    color: var(--accent-primary);
+  }
+
+  .work-desc {
+    font-size: 0.9375rem;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    margin-bottom: 1rem;
+    flex: 1;
+  }
+
+  .project-metrics {
+    list-style: none;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+    margin-bottom: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .work-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: auto;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .tech-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .project-links {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .code-link {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+  }
+
+  .details-link {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--accent-primary);
+  }
+</style>

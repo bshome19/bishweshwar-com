@@ -15,7 +15,7 @@ interface Props {
 const {
   title = SITE.title,
   description = SITE.description,
-  image = new URL('/og-image.svg', SITE.url).href,
+  image = new URL('/og-image.png', SITE.url).href,
   type = 'website',
   canonical = new URL(Astro.url.pathname, SITE.url).href,
 } = Astro.props;
@@ -108,6 +108,9 @@ const websiteSchema = {
     <meta property="og:url" content={canonical} />
     <meta property="og:type" content={type} />
     <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:site_name" content={SITE.name} />
 
     <!-- Twitter Card -->
@@ -118,6 +121,7 @@ const websiteSchema = {
 
     <!-- Favicon & Manifest -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#0a0c10" />
     <link rel="alternate" type="application/rss+xml" title={`${SITE.name} RSS Feed`} href="/rss.xml" />
