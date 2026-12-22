@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { SITE, EXPERIENCES, EDUCATION, SKILL_CATEGORIES } from '../data/site';
+import { SITE, EXPERIENCES, EDUCATION, SKILL_CATEGORIES, INTERESTS } from '../data/site';
+import { RESUME_SUMMARY, RESUME_PROJECTS } from '../data/profile';
 ---
 
 <BaseLayout title={`Resume — ${SITE.name}`} description="Full professional resume of Bishweshwar Shome: Senior Software Engineer with 6+ years experience in Go, Python, and distributed systems.">
@@ -12,7 +13,7 @@ import { SITE, EXPERIENCES, EDUCATION, SKILL_CATEGORIES } from '../data/site';
           <span class="badge badge-active"><span class="status-dot"></span> Verified Resume Data</span>
         </div>
         <div class="action-buttons">
-          <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">
+          <button type="button" id="resume-print-btn" class="btn btn-primary btn-sm">
             🖨️ Print / Save as PDF
           </button>
           <a href={`mailto:${SITE.email}`} class="btn btn-secondary btn-sm">
@@ -40,42 +41,21 @@ import { SITE, EXPERIENCES, EDUCATION, SKILL_CATEGORIES } from '../data/site';
         <!-- Professional Summary -->
         <section class="resume-section">
           <h2 class="section-heading">PROFESSIONAL SUMMARY</h2>
-          <p class="summary-text">
-            Senior Software Engineer with 6+ years of experience in backend and distributed systems, specializing in Go and Python.
-            Experienced in building scalable microservices and AI-driven engineering workflows, with a strong focus on reliability,
-            developer productivity, and operational efficiency. Currently exploring Rust and Quantum Computing, with an interest
-            in building practical solutions in emerging technologies.
-          </p>
+          <p class="summary-text">{RESUME_SUMMARY}</p>
         </section>
 
         <!-- Technical Skills -->
         <section class="resume-section">
           <h2 class="section-heading">TECHNICAL SKILLS</h2>
           <div class="skills-table">
-            <div class="skill-row">
-              <span class="skill-label">Languages:</span>
-              <span class="skill-values">Go, Python, Rust, SQL, Bash</span>
-            </div>
-            <div class="skill-row">
-              <span class="skill-label">Backend:</span>
-              <span class="skill-values">gRPC, REST, Goa, Gin, Fiber, Flask</span>
-            </div>
-            <div class="skill-row">
-              <span class="skill-label">Distributed Systems &amp; Databases:</span>
-              <span class="skill-values">Microservices, MySQL, PostgreSQL, MongoDB, Redis</span>
-            </div>
-            <div class="skill-row">
-              <span class="skill-label">Cloud &amp; DevOps:</span>
-              <span class="skill-values">AWS, GCP, Docker, Terraform</span>
-            </div>
-            <div class="skill-row">
-              <span class="skill-label">AI:</span>
-              <span class="skill-values">LLMs, GenAI, AI Agents, AI-assisted Development</span>
-            </div>
-            <div class="skill-row">
-              <span class="skill-label">Tools:</span>
-              <span class="skill-values">Git, GitHub, GitLab, Bitbucket, Jira, Postman</span>
-            </div>
+            {
+              SKILL_CATEGORIES.map((category) => (
+                <div class="skill-row">
+                  <span class="skill-label">{category.title}:</span>
+                  <span class="skill-values">{category.skills.join(', ')}</span>
+                </div>
+              ))
+            }
           </div>
         </section>
 
@@ -115,32 +95,16 @@ import { SITE, EXPERIENCES, EDUCATION, SKILL_CATEGORIES } from '../data/site';
         <section class="resume-section">
           <h2 class="section-heading">PROJECTS</h2>
           <div class="projects-entries">
-            <div class="project-entry">
-              <h3 class="project-entry-title">
-                <strong>RateShield - High-Performance Distributed Rate Limiter</strong>
-              </h3>
-              <p class="project-entry-desc">
-                Engineered a zero-allocation Go rate limiter achieving sub-40ns execution, using a 64-shard in-memory engine, atomic Redis Lua scripting, and multi-tier failover.
-              </p>
-            </div>
-
-            <div class="project-entry">
-              <h3 class="project-entry-title">
-                <strong>Quantum Genetic Algorithm for Optimization</strong>
-              </h3>
-              <p class="project-entry-desc">
-                Implemented a Quantum Genetic Algorithm to solve the Knapsack optimization problem, combining quantum computing principles with evolutionary optimization techniques.
-              </p>
-            </div>
-
-            <div class="project-entry">
-              <h3 class="project-entry-title">
-                <strong>E-commerce web-app for handicrafts</strong>
-              </h3>
-              <p class="project-entry-desc">
-                Orchestrated the backend of a web application, building multiple REST APIs with Go and the Gin framework, utilizing MongoDB as the database.
-              </p>
-            </div>
+            {
+              RESUME_PROJECTS.map((project) => (
+                <div class="project-entry">
+                  <h3 class="project-entry-title">
+                    <strong>{project.title}</strong>
+                  </h3>
+                  <p class="project-entry-desc">{project.description}</p>
+                </div>
+              ))
+            }
           </div>
         </section>
 
@@ -173,14 +137,20 @@ import { SITE, EXPERIENCES, EDUCATION, SKILL_CATEGORIES } from '../data/site';
         <section class="resume-section">
           <h2 class="section-heading">INTERESTS</h2>
           <ul class="interests-list">
-            <li><strong>Technical:</strong> Quantum Computing, Rust, AI/LLMs</li>
-            <li><strong>Personal:</strong> Chess, Trekking, Travel, Photography, Technical Writing (Medium).</li>
+            <li><strong>Technical:</strong> {INTERESTS.technical.join(', ')}</li>
+            <li><strong>Personal:</strong> {INTERESTS.personal.join(', ')}.</li>
           </ul>
         </section>
       </div>
     </div>
   </div>
 </BaseLayout>
+
+<script>
+  document.getElementById('resume-print-btn')?.addEventListener('click', () => {
+    window.print();
+  });
+</script>
 
 <style>
   .resume-page {

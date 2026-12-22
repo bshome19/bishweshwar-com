@@ -209,9 +209,9 @@ const articleSchema = {
   </div>
 </BaseLayout>
 
-<script is:inline>
-  (() => {
-    const toggle = document.getElementById('lesson-complete-toggle');
+<script>
+  function initLessonProgress(): void {
+    const toggle = document.getElementById('lesson-complete-toggle') as HTMLInputElement | null;
     const badge = document.getElementById('lesson-status-badge');
     const container = document.querySelector('.lesson-progress-bar');
     if (!toggle || !container) return;
@@ -221,27 +221,40 @@ const articleSchema = {
 
     const storageKey = 'learn.progress.completed';
 
-    function getCompleted() {
+    const getCompleted = (): string[] => {
       try {
-        return JSON.parse(localStorage.getItem(storageKey) || '[]');
+        const raw: unknown = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : [];
       } catch {
         return [];
       }
-    }
+    };
 
-    function setCompleted(list) {
+    const setCompleted = (list: string[]): void => {
       try {
         localStorage.setItem(storageKey, JSON.stringify(list));
-      } catch {}
-    }
+      } catch {
+        // ignore storage errors
+      }
+    };
 
-    const completedList = getCompleted();
-    const isDone = completedList.includes(lessonId);
+    const updateBadge = (done: boolean): void => {
+      if (!badge) return;
+      if (done) {
+        badge.textContent = 'Completed ✓';
+        badge.className = 'badge badge-emerald';
+      } else {
+        badge.textContent = 'In Progress';
+        badge.className = 'badge badge-subtle';
+      }
+    };
+
+    const isDone = getCompleted().includes(lessonId);
     toggle.checked = isDone;
     updateBadge(isDone);
 
-    toggle.addEventListener('change', (e) => {
-      const checked = e.target.checked;
+    toggle.addEventListener('change', () => {
+      const checked = toggle.checked;
       let list = getCompleted();
       if (checked && !list.includes(lessonId)) {
         list.push(lessonId);
@@ -251,18 +264,13 @@ const articleSchema = {
       setCompleted(list);
       updateBadge(checked);
     });
+  }
 
-    function updateBadge(done) {
-      if (!badge) return;
-      if (done) {
-        badge.textContent = 'Completed ✓';
-        badge.className = 'badge badge-emerald';
-      } else {
-        badge.textContent = 'In Progress';
-        badge.className = 'badge badge-subtle';
-      }
-    }
-  })();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initLessonProgress, { once: true });
+  } else {
+    initLessonProgress();
+  }
 </script>
 
 <style>
@@ -325,21 +333,9 @@ const articleSchema = {
     border-color: var(--accent-primary);
   }
 
-  .badge-emerald {
-    background: rgba(52, 211, 153, 0.12);
-    color: var(--accent-emerald);
-    border-color: rgba(52, 211, 153, 0.3);
-  }
-
   .badge-duration {
     background: var(--bg-muted);
     color: var(--text-secondary);
-  }
-
-  .badge-subtle {
-    background: var(--bg-surface);
-    color: var(--text-muted);
-    border-color: var(--border-subtle);
   }
 
   .learn-title {

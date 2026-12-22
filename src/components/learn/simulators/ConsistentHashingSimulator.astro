@@ -1,22 +1,19 @@
 ---
-// ConsistentHashingSimulator.astro — Interactive Consistent Hashing Ring & Virtual Node Simulator
+import SimulatorShell from './SimulatorShell.astro';
 ---
 
-<div class="simulator-card" id="hashing-simulator">
-  <div class="simulator-header">
-    <div class="sim-title-group">
-      <span class="badge badge-amber">SIMULATOR</span>
-      <h3 class="sim-title">Consistent Hashing Ring &amp; Rebalancing Simulator</h3>
-    </div>
-    <button type="button" class="btn btn-secondary btn-sm" id="hash-sim-reset">Reset Ring</button>
-  </div>
-
-  <p class="sim-desc">
-    Explore the circular hash ring ($0$ to $2^{32}-1$). See how <strong>Virtual Nodes (vnodes)</strong> prevent severe hash skew, and how adding or removing a database node only re-maps $K/n$ keys instead of flushing the entire cluster.
-  </p>
+<SimulatorShell
+  id="hashing-simulator"
+  title="Consistent Hashing Ring & Rebalancing Simulator"
+  resetId="hash-sim-reset"
+  resetLabel="Reset Ring"
+  liveRegionId="hash-sim-status"
+>
+  <Fragment slot="description">
+    Explore the circular hash ring (<code>0</code> to <code>2³²−1</code>). See how <strong>Virtual Nodes (vnodes)</strong> prevent severe hash skew, and how adding or removing a database node only re-maps <code>K/n</code> keys instead of flushing the entire cluster.
+  </Fragment>
 
   <div class="sim-grid">
-    <!-- Controls -->
     <div class="sim-controls-pane">
       <div class="control-row">
         <label for="hash-nodes" class="control-label">
@@ -48,14 +45,12 @@
       </div>
     </div>
 
-    <!-- Visualization & Distribution -->
     <div class="sim-output-pane">
       <div class="ring-display-container">
-        <!-- SVG Hash Ring -->
         <svg id="hash-ring-svg" viewBox="0 0 260 260" class="hash-ring-svg" aria-label="Consistent Hash Ring Visualization">
           <circle cx="130" cy="130" r="100" fill="none" stroke="var(--border-default)" stroke-width="6" stroke-dasharray="4 4" />
           <text x="130" y="125" text-anchor="middle" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="11">HASH RING</text>
-          <text x="130" y="142" text-anchor="middle" fill="var(--accent-cyan)" font-family="var(--font-mono)" font-size="10">2^32 - 1</text>
+          <text x="130" y="142" text-anchor="middle" fill="var(--accent-cyan)" font-family="var(--font-mono)" font-size="10">2³² − 1</text>
           <g id="hash-ring-nodes"></g>
         </svg>
 
@@ -70,13 +65,13 @@
       </div>
     </div>
   </div>
-</div>
+</SimulatorShell>
 
-<script is:inline>
-  (() => {
-    const nodesSlider = document.getElementById('hash-nodes');
-    const vnodesSlider = document.getElementById('hash-vnodes');
-    const keysSlider = document.getElementById('hash-keys');
+<script>
+  function initConsistentHashingSimulator(): void {
+    const nodesSlider = document.getElementById('hash-nodes') as HTMLInputElement | null;
+    const vnodesSlider = document.getElementById('hash-vnodes') as HTMLInputElement | null;
+    const keysSlider = document.getElementById('hash-keys') as HTMLInputElement | null;
 
     const valNodes = document.getElementById('val-hash-nodes');
     const valVnodes = document.getElementById('val-hash-vnodes');
@@ -87,17 +82,33 @@
     const rebalanceCallout = document.getElementById('rebalance-callout');
     const remappedPct = document.getElementById('remapped-pct');
     const remappedCount = document.getElementById('remapped-count');
+    const liveStatus = document.getElementById('hash-sim-status');
 
     const btnAdd = document.getElementById('btn-hash-add-node');
     const btnKill = document.getElementById('btn-hash-kill-node');
     const btnReset = document.getElementById('hash-sim-reset');
 
+    if (
+      !nodesSlider ||
+      !vnodesSlider ||
+      !keysSlider ||
+      !valNodes ||
+      !valVnodes ||
+      !valKeys ||
+      !svgNodesGroup ||
+      !barsContainer ||
+      !rebalanceCallout ||
+      !remappedPct ||
+      !remappedCount
+    ) {
+      return;
+    }
+
     const COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#c084fc', '#f43f5e', '#a855f7', '#06b6d4', '#eab308'];
     const NAMES = ['Node Alpha', 'Node Beta', 'Node Gamma', 'Node Delta', 'Node Epsilon', 'Node Zeta', 'Node Eta', 'Node Theta'];
-
     let prevNodeCount = 4;
 
-    function render() {
+    const render = (): void => {
       const numNodes = parseInt(nodesSlider.value, 10);
       const numVnodes = parseInt(vnodesSlider.value, 10);
       const totalKeys = parseInt(keysSlider.value, 10);
@@ -106,62 +117,79 @@
       valVnodes.textContent = `${numVnodes} vnodes`;
       valKeys.textContent = `${totalKeys.toLocaleString()} keys`;
 
-      // Draw node points on the SVG ring
-      let svgHtml = '';
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svgFragment = document.createDocumentFragment();
       const cx = 130;
       const cy = 130;
       const radius = 100;
 
       for (let i = 0; i < numNodes; i++) {
         const color = COLORS[i % COLORS.length];
-        // Draw physical node positions
         const angle = (i * 2 * Math.PI) / numNodes;
-        const x = cx + radius * Math.cos(angle);
-        const y = cy + radius * Math.sin(angle);
-        svgHtml += `<circle cx="${x}" cy="${y}" r="8" fill="${color}" stroke="#0a0c10" stroke-width="2" />`;
+        const circle = document.createElementNS(svgNS, 'circle');
+        circle.setAttribute('cx', String(cx + radius * Math.cos(angle)));
+        circle.setAttribute('cy', String(cy + radius * Math.sin(angle)));
+        circle.setAttribute('r', '8');
+        circle.setAttribute('fill', color);
+        circle.setAttribute('stroke', 'var(--bg-base)');
+        circle.setAttribute('stroke-width', '2');
+        svgFragment.appendChild(circle);
       }
-      svgNodesGroup.innerHTML = svgHtml;
+      svgNodesGroup.replaceChildren(svgFragment);
 
-      // Calculate key distribution with variance reduced by vnodes
       const avgKeys = totalKeys / numNodes;
       const varianceFactor = Math.max(0.02, 0.40 / Math.sqrt(numVnodes));
-
-      let keyCounts = [];
+      const keyCounts: number[] = [];
       let totalAssigned = 0;
 
       for (let i = 0; i < numNodes; i++) {
-        // Deterministic pseudo-jitter
         const seed = (i * 17) % 7;
         const skew = (seed - 3) * (varianceFactor * avgKeys * 0.4);
         const count = Math.max(10, Math.round(avgKeys + skew));
         keyCounts.push(count);
         totalAssigned += count;
       }
+      keyCounts[0] += totalKeys - totalAssigned;
 
-      // Normalize so sum matches totalKeys
-      const diff = totalKeys - totalAssigned;
-      keyCounts[0] += diff;
-
-      // Render distribution bars
-      barsContainer.innerHTML = keyCounts.map((count, idx) => {
+      const barsFragment = document.createDocumentFragment();
+      keyCounts.forEach((count, idx) => {
         const color = COLORS[idx % COLORS.length];
-        const name = NAMES[idx];
         const pct = ((count / totalKeys) * 100).toFixed(1);
-        return `
-          <div class="node-bar-row">
-            <div class="node-bar-info">
-              <span class="node-dot" style="background: ${color};"></span>
-              <span class="node-name">${name}</span>
-              <span class="node-stat">${count.toLocaleString()} keys (${pct}%)</span>
-            </div>
-            <div class="node-track">
-              <div class="node-fill" style="width: ${Math.min(100, (count / (avgKeys * 1.5)) * 100)}%; background: ${color};"></div>
-            </div>
-          </div>
-        `;
-      }).join('');
 
-      // Show rebalance metrics if node count changed
+        const row = document.createElement('div');
+        row.className = 'node-bar-row';
+
+        const info = document.createElement('div');
+        info.className = 'node-bar-info';
+
+        const dot = document.createElement('span');
+        dot.className = 'node-dot';
+        dot.style.background = color;
+
+        const name = document.createElement('span');
+        name.className = 'node-name';
+        name.textContent = NAMES[idx];
+
+        const stat = document.createElement('span');
+        stat.className = 'node-stat';
+        stat.textContent = `${count.toLocaleString()} keys (${pct}%)`;
+
+        info.append(dot, name, stat);
+
+        const track = document.createElement('div');
+        track.className = 'node-track';
+
+        const fill = document.createElement('div');
+        fill.className = 'node-fill';
+        fill.style.width = `${Math.min(100, (count / (avgKeys * 1.5)) * 100)}%`;
+        fill.style.background = color;
+
+        track.appendChild(fill);
+        row.append(info, track);
+        barsFragment.appendChild(row);
+      });
+      barsContainer.replaceChildren(barsFragment);
+
       if (prevNodeCount !== numNodes) {
         rebalanceCallout.style.display = 'block';
         const movedFraction = 1 / numNodes;
@@ -171,20 +199,21 @@
       } else {
         rebalanceCallout.style.display = 'none';
       }
-    }
 
-    nodesSlider?.addEventListener('input', () => {
-      render();
-    });
+      if (liveStatus) {
+        liveStatus.textContent = `${numNodes} servers holding ${totalKeys.toLocaleString()} keys with ${numVnodes} virtual nodes each`;
+      }
+    };
 
-    vnodesSlider?.addEventListener('input', render);
-    keysSlider?.addEventListener('input', render);
+    nodesSlider.addEventListener('input', render);
+    vnodesSlider.addEventListener('input', render);
+    keysSlider.addEventListener('input', render);
 
     btnAdd?.addEventListener('click', () => {
       const cur = parseInt(nodesSlider.value, 10);
       if (cur < 8) {
         prevNodeCount = cur;
-        nodesSlider.value = (cur + 1).toString();
+        nodesSlider.value = String(cur + 1);
         render();
       }
     });
@@ -193,7 +222,7 @@
       const cur = parseInt(nodesSlider.value, 10);
       if (cur > 3) {
         prevNodeCount = cur;
-        nodesSlider.value = (cur - 1).toString();
+        nodesSlider.value = String(cur - 1);
         render();
       }
     });
@@ -207,105 +236,16 @@
     });
 
     render();
-  })();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initConsistentHashingSimulator, { once: true });
+  } else {
+    initConsistentHashingSimulator();
+  }
 </script>
 
 <style>
-  .simulator-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-lg);
-    padding: 1.75rem;
-    margin: 2.5rem 0;
-    box-shadow: var(--shadow-md);
-  }
-
-  .simulator-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.5rem;
-  }
-
-  .sim-title-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-
-  .sim-title {
-    font-size: 1.25rem;
-    margin: 0;
-  }
-
-  .sim-desc {
-    font-size: 0.9375rem;
-    color: var(--text-secondary);
-    margin-bottom: 1.5rem;
-    line-height: 1.5;
-  }
-
-  .sim-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-
-  @media (min-width: 768px) {
-    .sim-grid {
-      grid-template-columns: 1fr 1.3fr;
-    }
-  }
-
-  .sim-controls-pane {
-    background: var(--bg-base);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-  }
-
-  .control-row {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-
-  .control-label {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--text-primary);
-  }
-
-  .control-num {
-    font-family: var(--font-mono);
-    color: var(--accent-amber);
-    font-weight: 600;
-  }
-
-  .sim-slider {
-    width: 100%;
-    accent-color: var(--accent-amber);
-    cursor: pointer;
-  }
-
-  .sim-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    margin-top: 0.5rem;
-  }
-
-  .sim-output-pane {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-  }
-
   .ring-display-container {
     background: var(--bg-base);
     border: 1px solid var(--border-subtle);
@@ -350,37 +290,37 @@
     gap: 0.5rem;
   }
 
-  .node-bar-row {
+  :global(#hashing-simulator .node-bar-row) {
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
   }
 
-  .node-bar-info {
+  :global(#hashing-simulator .node-bar-info) {
     display: flex;
     align-items: center;
     gap: 0.4rem;
     font-size: 0.75rem;
   }
 
-  .node-dot {
+  :global(#hashing-simulator .node-dot) {
     width: 8px;
     height: 8px;
     border-radius: 50%;
   }
 
-  .node-name {
+  :global(#hashing-simulator .node-name) {
     color: var(--text-primary);
     font-weight: 500;
   }
 
-  .node-stat {
+  :global(#hashing-simulator .node-stat) {
     margin-left: auto;
     color: var(--text-muted);
     font-family: var(--font-mono);
   }
 
-  .node-track {
+  :global(#hashing-simulator .node-track) {
     width: 100%;
     height: 6px;
     background: var(--bg-surface);
@@ -388,15 +328,15 @@
     overflow: hidden;
   }
 
-  .node-fill {
+  :global(#hashing-simulator .node-fill) {
     height: 100%;
     border-radius: var(--radius-full);
     transition: width var(--transition-normal);
   }
 
   .rebalance-callout {
-    background: rgba(52, 211, 153, 0.08);
-    border: 1px solid rgba(52, 211, 153, 0.25);
+    background: color-mix(in srgb, var(--accent-emerald) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-emerald) 28%, transparent);
     border-radius: var(--radius-md);
     padding: 0.85rem 1rem;
     font-size: 0.8125rem;

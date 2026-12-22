@@ -15,7 +15,7 @@ interface Props {
 const {
   title = SITE.title,
   description = SITE.description,
-  image = 'https://avatars.githubusercontent.com/u/57310666?v=4',
+  image = new URL('/og-image.svg', SITE.url).href,
   type = 'website',
   canonical = new URL(Astro.url.pathname, SITE.url).href,
 } = Astro.props;
@@ -35,7 +35,7 @@ const personSchema = {
     'bshome19',
   ],
   url: SITE.url,
-  image: image,
+  image: 'https://avatars.githubusercontent.com/u/57310666?v=4',
   jobTitle: 'Senior Software Engineer',
   description: SITE.description,
   sameAs: [
@@ -116,8 +116,10 @@ const websiteSchema = {
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={image} />
 
-    <!-- Favicon -->
+    <!-- Favicon & Manifest -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#0a0c10" />
     <link rel="alternate" type="application/rss+xml" title={`${SITE.name} RSS Feed`} href="/rss.xml" />
     <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
     <link rel="sitemap" type="application/xml" title="Sitemap Index" href="/sitemap-index.xml" />
@@ -126,15 +128,8 @@ const websiteSchema = {
     <script type="application/ld+json" set:html={JSON.stringify(personSchema)} />
     <script type="application/ld+json" set:html={JSON.stringify(websiteSchema)} />
 
-    <!-- Theme initialization to prevent FOUC -->
-    <script is:inline>
-      (() => {
-        const saved = localStorage.getItem('theme');
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const theme = saved || (prefersDark ? 'dark' : 'light');
-        document.documentElement.setAttribute('data-theme', theme);
-      })();
-    </script>
+    <!-- Theme initialization to prevent FOUC (external same-origin script for strict CSP) -->
+    <script is:inline src="/theme-init.js"></script>
   </head>
   <body>
     <a href="#main-content" class="skip-link">Skip to main content</a>

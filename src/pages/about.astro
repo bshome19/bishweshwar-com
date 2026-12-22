@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE, EDUCATION, SKILL_CATEGORIES } from '../data/site';
+import { ABOUT_SNAPSHOT } from '../data/profile';
 ---
 
 <BaseLayout title={`About — ${SITE.name}`} description="Engineering philosophy, background, education, and technical competencies of Bishweshwar Shome.">
@@ -85,26 +86,18 @@ import { SITE, EDUCATION, SKILL_CATEGORIES } from '../data/site';
           <div class="card sidebar-card">
             <h3 class="sidebar-title">Profile Snapshot</h3>
             <div class="snapshot-list">
-              <div class="snapshot-item">
-                <span class="snapshot-label">Current Role:</span>
-                <span class="snapshot-val">SDE III @ F5 Networks</span>
-              </div>
-              <div class="snapshot-item">
-                <span class="snapshot-label">Experience:</span>
-                <span class="snapshot-val">6+ Years</span>
-              </div>
-              <div class="snapshot-item">
-                <span class="snapshot-label">Location:</span>
-                <span class="snapshot-val">Bengaluru, India</span>
-              </div>
-              <div class="snapshot-item">
-                <span class="snapshot-label">Specialization:</span>
-                <span class="snapshot-val">Go, Distributed Systems, AI Workflows</span>
-              </div>
-              <div class="snapshot-item">
-                <span class="snapshot-label">Email:</span>
-                <a href={`mailto:${SITE.email}`} class="snapshot-val">{SITE.email}</a>
-              </div>
+              {
+                ABOUT_SNAPSHOT.map((item) => (
+                  <div class="snapshot-item">
+                    <span class="snapshot-label">{item.label}</span>
+                    {item.href ? (
+                      <a href={item.href} class="snapshot-val">{item.value}</a>
+                    ) : (
+                      <span class="snapshot-val">{item.value}</span>
+                    )}
+                  </div>
+                ))
+              }
             </div>
             <div class="snapshot-actions">
               <a href="/resume" class="btn btn-primary btn-sm btn-full">

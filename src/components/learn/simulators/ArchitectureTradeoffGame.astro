@@ -1,40 +1,36 @@
 ---
-// ArchitectureTradeoffGame.astro — Interactive Architecture Trade-Off Decision Explorer
+import SimulatorShell from './SimulatorShell.astro';
 ---
 
-<div class="simulator-card" id="tradeoff-game">
-  <div class="simulator-header">
-    <div class="sim-title-group">
-      <span class="badge badge-amber">SIMULATOR</span>
-      <h3 class="sim-title">Architecture Trade-Off &amp; PACELC Decision Matrix</h3>
-    </div>
-    <span class="badge badge-cyan">Reasoning Engine</span>
-  </div>
+<SimulatorShell
+  id="tradeoff-game"
+  title="Architecture Trade-Off & PACELC Decision Matrix"
+  liveRegionId="tradeoff-sim-status"
+>
+  <span slot="header-action" class="badge badge-cyan">Reasoning Engine</span>
 
-  <p class="sim-desc">
+  <Fragment slot="description">
     Architecture is not about memorizing components—it is about balancing trade-offs under real-world constraints. Pick a scenario below, select an architecture strategy, and evaluate its impact across <strong>Consistency</strong>, <strong>Latency</strong>, <strong>Availability</strong>, and <strong>Cost</strong>.
-  </p>
+  </Fragment>
 
   <div class="sim-grid">
-    <!-- Scenarios -->
     <div class="sim-controls-pane">
       <div class="control-row">
         <label for="scenario-select" class="control-label"><span>Select Real-World Problem:</span></label>
         <select id="scenario-select" class="scenario-dropdown">
           <option value="profile">1. Global Profile Picture Updates (Social Network)</option>
-          <option value="ledger">2. Financial Banking Transfer & Double-Spend Guard</option>
+          <option value="ledger">2. Financial Banking Transfer &amp; Double-Spend Guard</option>
           <option value="leaderboard">3. Real-Time Gaming Live Leaderboard (Millions of Scores)</option>
           <option value="audit">4. Regulatory Healthcare Incident Log (Zero Data Loss)</option>
         </select>
       </div>
 
       <div class="control-row">
-        <label class="control-label"><span>Choose Architecture Strategy:</span></label>
+        <span class="control-label">Choose Architecture Strategy:</span>
         <div id="strategy-options-list" class="strategy-options"></div>
       </div>
     </div>
 
-    <!-- Tradeoff Matrix Evaluation -->
     <div class="sim-output-pane">
       <div class="tradeoff-radar-card">
         <span class="radar-title">Architectural Impact Scorecard:</span>
@@ -76,90 +72,104 @@
       </div>
     </div>
   </div>
-</div>
+</SimulatorShell>
 
-<script is:inline>
-  (() => {
-    const SCENARIOS = {
-      profile: {
-        title: 'Global Profile Picture Updates',
-        strategies: [
-          {
-            id: 'eventual',
-            name: 'Strategy A: Asynchronous CDN Invalidation (Eventual Consistency)',
-            desc: 'Write to local primary, return immediately to user with optimistic local render, and propagate CDN purge via async message bus.',
-            scores: { c: 60, l: 95, a: 98, cost: 35 },
-            labels: { c: 'Eventual (Seconds)', l: 'Ultra Fast (<15ms)', a: '99.999%', cost: 'Low' },
-            verdict: 'EXCELLENT FIT. Users see their own uploaded photo immediately through optimistic UI updates, while friends across the globe see it within 3 seconds. Paying for distributed synchronous multi-region locks on profile photos is an anti-pattern.',
-          },
-          {
-            id: 'sync-twopc',
-            name: 'Strategy B: Multi-Region Synchronous 2PC (Strong Consistency)',
-            desc: 'Hold global distributed locks across all cloud regions until every global cache confirms eviction.',
-            scores: { c: 100, l: 20, a: 65, cost: 95 },
-            labels: { c: 'Strict Linearizable', l: 'High (350ms+ cross-region)', a: 'Fragile (65%)', cost: 'Prohibitive' },
-            verdict: 'POOR FIT. A trans-oceanic network partition halts avatar uploads for all active users worldwide. Over-engineering for strong consistency where business requirements permit eventual consistency.',
-          },
-        ],
-      },
-      ledger: {
-        title: 'Financial Banking Transfer',
-        strategies: [
-          {
-            id: 'raft-consensus',
-            name: 'Strategy A: Quorum Consensus (Raft / 2PC with WAL)',
-            desc: 'Strict serializable isolation. Write-Ahead Logging and majority quorum confirmation before acknowledging payment.',
-            scores: { c: 100, l: 45, a: 90, cost: 75 },
-            labels: { c: 'Strict ACID', l: 'Acceptable (45ms)', a: '99.95% (CP)', cost: 'High' },
-            verdict: 'CANONICAL ARCHITECTURE. When handling real money, double-spend anomalies are fatal. Sacrificing sub-millisecond latency for mathematical correctness and auditability is the non-negotiable trade-off.',
-          },
-          {
-            id: 'async-mem',
-            name: 'Strategy B: In-Memory Async Redis Counter (Fail-Open)',
-            desc: 'Perform in-memory decrement in Redis and flush to disk asynchronously in batches.',
-            scores: { c: 30, l: 98, a: 99, cost: 25 },
-            labels: { c: 'Data Loss Risk', l: '<2ms', a: '99.99%', cost: 'Low' },
-            verdict: 'CATASTROPHIC RISK. If Redis crashes before disk sync, deposits disappear and balances diverge. Fast latency cannot compensate for financial insolvency.',
-          },
-        ],
-      },
-      leaderboard: {
-        title: 'Real-Time Gaming Leaderboard',
-        strategies: [
-          {
-            id: 'redis-zset',
-            name: 'Strategy A: Redis Sorted Set (ZSET) + Read Replicas',
-            desc: 'Scores updated in-memory via Skiplist O(log N). Read replicas serve top-100 queries; periodic snapshot to disk.',
-            scores: { c: 80, l: 95, a: 95, cost: 50 },
-            labels: { c: 'Monotonic Order', l: 'Sub-5ms', a: '99.99%', cost: 'Moderate' },
-            verdict: 'OPTIMAL FIT. Skiplist data structures provide instant rank lookup for millions of concurrent players. Transient restarts are recovered from background snapshots without impacting active matches.',
-          },
-          {
-            id: 'rdbms-index',
-            name: 'Strategy B: Postgres ORDER BY score DESC on Single Table',
-            desc: 'Insert raw scores into relational table with B-Tree index; query rank via COUNT(*) where score > player.',
-            scores: { c: 98, l: 25, a: 70, cost: 80 },
-            labels: { c: 'Exact ACID', l: 'Degrades (400ms+)', a: 'Bottleneck', cost: 'High (IOPS)' },
-            verdict: 'BOTTLENECK HAZARD. Table lock contention on index roots under 50,000 score updates per second causes cascading database timeouts and IOPS saturation.',
-          },
-        ],
-      },
-      audit: {
-        title: 'Healthcare Incident Diagnostic Log',
-        strategies: [
-          {
-            id: 'append-kafka',
-            name: 'Strategy A: Immutable Append-Only Kafka with Backpressure',
-            desc: 'Partitioned write log with min.insync.replicas=2. Throttle upstream if storage buffers hit safety thresholds.',
-            scores: { c: 98, l: 80, a: 95, cost: 60 },
-            labels: { c: 'Guaranteed At-Least-Once', l: '10ms', a: '99.99%', cost: 'Moderate' },
-            verdict: 'IDEAL ARCHITECTURE. Append-only sequential I/O guarantees forensic immutability, while backpressure prevents quiet message dropping when log volumes spike.',
-          },
-        ],
-      },
-    };
+<script>
+  interface TradeoffStrategy {
+    id: string;
+    name: string;
+    desc: string;
+    scores: { c: number; l: number; a: number; cost: number };
+    labels: { c: string; l: string; a: string; cost: string };
+    verdict: string;
+  }
 
-    const scenarioSelect = document.getElementById('scenario-select');
+  interface TradeoffScenario {
+    title: string;
+    strategies: TradeoffStrategy[];
+  }
+
+  const SCENARIOS: Record<string, TradeoffScenario> = {
+    profile: {
+      title: 'Global Profile Picture Updates',
+      strategies: [
+        {
+          id: 'eventual',
+          name: 'Strategy A: Asynchronous CDN Invalidation (Eventual Consistency)',
+          desc: 'Write to local primary, return immediately to user with optimistic local render, and propagate CDN purge via async message bus.',
+          scores: { c: 60, l: 95, a: 98, cost: 35 },
+          labels: { c: 'Eventual (Seconds)', l: 'Ultra Fast (<15ms)', a: '99.999%', cost: 'Low' },
+          verdict: 'EXCELLENT FIT. Users see their own uploaded photo immediately through optimistic UI updates, while friends across the globe see it within 3 seconds. Paying for distributed synchronous multi-region locks on profile photos is an anti-pattern.',
+        },
+        {
+          id: 'sync-twopc',
+          name: 'Strategy B: Multi-Region Synchronous 2PC (Strong Consistency)',
+          desc: 'Hold global distributed locks across all cloud regions until every global cache confirms eviction.',
+          scores: { c: 100, l: 20, a: 65, cost: 95 },
+          labels: { c: 'Strict Linearizable', l: 'High (350ms+ cross-region)', a: 'Fragile (65%)', cost: 'Prohibitive' },
+          verdict: 'POOR FIT. A trans-oceanic network partition halts avatar uploads for all active users worldwide. Over-engineering for strong consistency where business requirements permit eventual consistency.',
+        },
+      ],
+    },
+    ledger: {
+      title: 'Financial Banking Transfer',
+      strategies: [
+        {
+          id: 'raft-consensus',
+          name: 'Strategy A: Quorum Consensus (Raft / 2PC with WAL)',
+          desc: 'Strict serializable isolation. Write-Ahead Logging and majority quorum confirmation before acknowledging payment.',
+          scores: { c: 100, l: 45, a: 90, cost: 75 },
+          labels: { c: 'Strict ACID', l: 'Acceptable (45ms)', a: '99.95% (CP)', cost: 'High' },
+          verdict: 'CANONICAL ARCHITECTURE. When handling real money, double-spend anomalies are fatal. Sacrificing sub-millisecond latency for mathematical correctness and auditability is the non-negotiable trade-off.',
+        },
+        {
+          id: 'async-mem',
+          name: 'Strategy B: In-Memory Async Redis Counter (Fail-Open)',
+          desc: 'Perform in-memory decrement in Redis and flush to disk asynchronously in batches.',
+          scores: { c: 30, l: 98, a: 99, cost: 25 },
+          labels: { c: 'Data Loss Risk', l: '<2ms', a: '99.99%', cost: 'Low' },
+          verdict: 'CATASTROPHIC RISK. If Redis crashes before disk sync, deposits disappear and balances diverge. Fast latency cannot compensate for financial insolvency.',
+        },
+      ],
+    },
+    leaderboard: {
+      title: 'Real-Time Gaming Leaderboard',
+      strategies: [
+        {
+          id: 'redis-zset',
+          name: 'Strategy A: Redis Sorted Set (ZSET) + Read Replicas',
+          desc: 'Scores updated in-memory via Skiplist O(log N). Read replicas serve top-100 queries; periodic snapshot to disk.',
+          scores: { c: 80, l: 95, a: 95, cost: 50 },
+          labels: { c: 'Monotonic Order', l: 'Sub-5ms', a: '99.99%', cost: 'Moderate' },
+          verdict: 'OPTIMAL FIT. Skiplist data structures provide instant rank lookup for millions of concurrent players. Transient restarts are recovered from background snapshots without impacting active matches.',
+        },
+        {
+          id: 'rdbms-index',
+          name: 'Strategy B: Postgres ORDER BY score DESC on Single Table',
+          desc: 'Insert raw scores into relational table with B-Tree index; query rank via COUNT(*) where score > player.',
+          scores: { c: 98, l: 25, a: 70, cost: 80 },
+          labels: { c: 'Exact ACID', l: 'Degrades (400ms+)', a: 'Bottleneck', cost: 'High (IOPS)' },
+          verdict: 'BOTTLENECK HAZARD. Table lock contention on index roots under 50,000 score updates per second causes cascading database timeouts and IOPS saturation.',
+        },
+      ],
+    },
+    audit: {
+      title: 'Healthcare Incident Diagnostic Log',
+      strategies: [
+        {
+          id: 'append-kafka',
+          name: 'Strategy A: Immutable Append-Only Kafka with Backpressure',
+          desc: 'Partitioned write log with min.insync.replicas=2. Throttle upstream if storage buffers hit safety thresholds.',
+          scores: { c: 98, l: 80, a: 95, cost: 60 },
+          labels: { c: 'Guaranteed At-Least-Once', l: '10ms', a: '99.99%', cost: 'Moderate' },
+          verdict: 'IDEAL ARCHITECTURE. Append-only sequential I/O guarantees forensic immutability, while backpressure prevents quiet message dropping when log volumes spike.',
+        },
+      ],
+    },
+  };
+
+  function initTradeoffGame(): void {
+    const scenarioSelect = document.getElementById('scenario-select') as HTMLSelectElement | null;
     const optionsContainer = document.getElementById('strategy-options-list');
 
     const mConsistency = document.getElementById('m-consistency');
@@ -173,37 +183,28 @@
     const barCost = document.getElementById('bar-cost');
 
     const verdictText = document.getElementById('tradeoff-verdict');
+    const liveStatus = document.getElementById('tradeoff-sim-status');
 
-    function populateStrategies() {
-      const curScenarioKey = scenarioSelect.value;
-      const scenario = SCENARIOS[curScenarioKey];
-
-      optionsContainer.innerHTML = scenario.strategies.map((strat, idx) => `
-        <label class="strat-choice">
-          <input type="radio" name="strat-choice" value="${strat.id}" ${idx === 0 ? 'checked' : ''} />
-          <div class="strat-details">
-            <span class="strat-title">${strat.name}</span>
-            <span class="strat-desc">${strat.desc}</span>
-          </div>
-        </label>
-      `).join('');
-
-      document.querySelectorAll('input[name="strat-choice"]').forEach((r) => {
-        r.addEventListener('change', evaluate);
-      });
-
-      evaluate();
+    if (
+      !scenarioSelect ||
+      !optionsContainer ||
+      !mConsistency ||
+      !mLatency ||
+      !mAvailability ||
+      !mCost ||
+      !barConsistency ||
+      !barLatency ||
+      !barAvailability ||
+      !barCost ||
+      !verdictText
+    ) {
+      return;
     }
 
-    function evaluate() {
-      const curScenarioKey = scenarioSelect.value;
-      const scenario = SCENARIOS[curScenarioKey];
-
-      let selectedId = scenario.strategies[0].id;
-      document.querySelectorAll('input[name="strat-choice"]').forEach((r) => {
-        if (r.checked) selectedId = r.value;
-      });
-
+    const evaluate = (): void => {
+      const scenario = SCENARIOS[scenarioSelect.value] || SCENARIOS.profile;
+      const selectedInput = document.querySelector<HTMLInputElement>('input[name="strat-choice"]:checked');
+      const selectedId = selectedInput?.value || scenario.strategies[0].id;
       const strat = scenario.strategies.find((s) => s.id === selectedId) || scenario.strategies[0];
 
       mConsistency.textContent = strat.labels.c;
@@ -217,82 +218,58 @@
       barCost.style.width = `${strat.scores.cost}%`;
 
       verdictText.textContent = strat.verdict;
-    }
+      if (liveStatus) {
+        liveStatus.textContent = `${scenario.title}: ${strat.name}`;
+      }
+    };
 
-    scenarioSelect?.addEventListener('change', populateStrategies);
+    const populateStrategies = (): void => {
+      const scenario = SCENARIOS[scenarioSelect.value] || SCENARIOS.profile;
+      const fragment = document.createDocumentFragment();
+
+      scenario.strategies.forEach((strat, idx) => {
+        const label = document.createElement('label');
+        label.className = 'strat-choice';
+
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'strat-choice';
+        input.value = strat.id;
+        input.checked = idx === 0;
+        input.addEventListener('change', evaluate);
+
+        const details = document.createElement('div');
+        details.className = 'strat-details';
+
+        const title = document.createElement('span');
+        title.className = 'strat-title';
+        title.textContent = strat.name;
+
+        const desc = document.createElement('span');
+        desc.className = 'strat-desc';
+        desc.textContent = strat.desc;
+
+        details.append(title, desc);
+        label.append(input, details);
+        fragment.appendChild(label);
+      });
+
+      optionsContainer.replaceChildren(fragment);
+      evaluate();
+    };
+
+    scenarioSelect.addEventListener('change', populateStrategies);
     populateStrategies();
-  })();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTradeoffGame, { once: true });
+  } else {
+    initTradeoffGame();
+  }
 </script>
 
 <style>
-  .simulator-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-lg);
-    padding: 1.75rem;
-    margin: 2.5rem 0;
-    box-shadow: var(--shadow-md);
-  }
-
-  .simulator-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.5rem;
-  }
-
-  .sim-title-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-
-  .sim-title {
-    font-size: 1.25rem;
-    margin: 0;
-  }
-
-  .sim-desc {
-    font-size: 0.9375rem;
-    color: var(--text-secondary);
-    margin-bottom: 1.5rem;
-    line-height: 1.5;
-  }
-
-  .sim-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-
-  @media (min-width: 768px) {
-    .sim-grid {
-      grid-template-columns: 1.15fr 1fr;
-    }
-  }
-
-  .sim-controls-pane {
-    background: var(--bg-base);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-  }
-
-  .control-row {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-
-  .control-label {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--text-primary);
-  }
-
   .scenario-dropdown {
     width: 100%;
     background: var(--bg-surface);
@@ -314,7 +291,7 @@
     gap: 0.6rem;
   }
 
-  .strat-choice {
+  :global(#tradeoff-game .strat-choice) {
     display: flex;
     align-items: flex-start;
     gap: 0.6rem;
@@ -326,37 +303,31 @@
     transition: border-color var(--transition-fast);
   }
 
-  .strat-choice:hover {
+  :global(#tradeoff-game .strat-choice:hover) {
     border-color: var(--accent-primary);
   }
 
-  .strat-choice input {
+  :global(#tradeoff-game .strat-choice input) {
     margin-top: 0.2rem;
     accent-color: var(--accent-primary);
   }
 
-  .strat-details {
+  :global(#tradeoff-game .strat-details) {
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
   }
 
-  .strat-title {
+  :global(#tradeoff-game .strat-title) {
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--text-primary);
   }
 
-  .strat-desc {
+  :global(#tradeoff-game .strat-desc) {
     font-size: 0.75rem;
     color: var(--text-secondary);
     line-height: 1.4;
-  }
-
-  .sim-output-pane {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
   }
 
   .tradeoff-radar-card {
@@ -402,28 +373,9 @@
     font-size: 0.8125rem;
   }
 
-  .meter-track {
-    width: 100%;
-    height: 8px;
-    background: var(--bg-surface);
-    border-radius: var(--radius-full);
-    overflow: hidden;
-  }
-
-  .meter-fill {
-    height: 100%;
-    border-radius: var(--radius-full);
-    transition: width var(--transition-normal);
-  }
-
-  .text-cyan { color: var(--accent-cyan); }
-  .text-emerald { color: var(--accent-emerald); }
-  .text-amber { color: var(--accent-amber); }
-  .text-rose { color: var(--accent-rose); }
-
   .verdict-box {
-    background: rgba(56, 189, 248, 0.06);
-    border: 1px solid rgba(56, 189, 248, 0.2);
+    background: color-mix(in srgb, var(--accent-primary) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-primary) 24%, transparent);
     border-radius: var(--radius-md);
     padding: 1rem 1.25rem;
   }

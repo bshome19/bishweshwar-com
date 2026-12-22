@@ -197,6 +197,24 @@ export const LEARN_TRACKS: LearnTrack[] = [
     description: 'At the staff and principal level, your job isn\'t to write code — it\'s to make good decisions last. This means understanding long-term consequences, writing down your reasoning so future engineers can evaluate it, managing technical debt as a real economic quantity, and knowing when "good enough" is actually better than "perfect".',
     order: 19,
   },
+  {
+    id: 'golang-internals',
+    title: 'Golang Internals & Production Concurrency',
+    level: 'advanced',
+    badge: 'Runtime & Concurrency',
+    icon: '🐹',
+    description: 'Go makes launching concurrent code easy, which means production failures happen at the runtime seam: copied mutexes, defer loop leaks, map bucket retention, channel deadlocks, unhardened HTTP clients, and Exit Code 137 OOM kills. Master the mechanics that keep high-throughput Go services fast and leak-free.',
+    order: 20,
+  },
+  {
+    id: 'containers-kubernetes',
+    title: 'Containers, Docker & Kubernetes Operations',
+    level: 'advanced',
+    badge: 'Cloud Native Runtime',
+    icon: '☸️',
+    description: 'Demystify containers as Linux Namespaces and cgroups, ship minimal distroless non-root Go images, and reason clearly about Kubernetes control planes, probes, CFS CPU throttling, OOMKilled restarts, NetworkPolicy, Gateway API, and zero-downtime rollouts.',
+    order: 21,
+  },
 ];
 
 export const LEARNING_PATHS: LearningPath[] = [

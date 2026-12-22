@@ -239,6 +239,18 @@ a:hover {
   border-color: rgba(251, 191, 36, 0.25);
 }
 
+.badge-emerald {
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--accent-emerald);
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+.badge-subtle {
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  border-color: var(--border-subtle);
+}
+
 .status-dot {
   width: 7px;
   height: 7px;

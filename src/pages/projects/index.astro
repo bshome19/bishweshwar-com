@@ -250,10 +250,10 @@ const categories = ['All', ...new Set(projects.map((p) => p.data.category).filte
   }
 </style>
 
-<script is:inline>
-  (() => {
-    const filterButtons = document.querySelectorAll('.filter-btn');
-    const cards = document.querySelectorAll('.project-card');
+<script>
+  function initProjectFilters(): void {
+    const filterButtons = document.querySelectorAll<HTMLButtonElement>('.filter-btn');
+    const cards = document.querySelectorAll<HTMLElement>('.project-card');
 
     filterButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -265,16 +265,17 @@ const categories = ['All', ...new Set(projects.map((p) => p.data.category).filte
         btn.setAttribute('aria-selected', 'true');
 
         const cat = btn.getAttribute('data-category');
-
         cards.forEach((card) => {
           const cardCat = card.getAttribute('data-category');
-          if (cat === 'All' || cardCat === cat) {
-            card.style.display = 'flex';
-          } else {
-            card.style.display = 'none';
-          }
+          card.style.display = cat === 'All' || cardCat === cat ? 'flex' : 'none';
         });
       });
     });
-  })();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initProjectFilters, { once: true });
+  } else {
+    initProjectFilters();
+  }
 </script>

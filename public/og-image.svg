@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="glow1" cx="15%" cy="20%" r="55%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0a0c10" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="85%" cy="80%" r="50%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0a0c10" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#475569" fill-opacity="0.35"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="630" fill="#0a0c10"/>
+  <rect width="1200" height="630" fill="url(#dots)"/>
+  <rect width="1200" height="630" fill="url(#glow1)"/>
+  <rect width="1200" height="630" fill="url(#glow2)"/>
+
+  <rect x="64" y="64" width="1072" height="502" rx="20" fill="#11141b" fill-opacity="0.9" stroke="#2a3346" stroke-width="2"/>
+
+  <!-- Brand Mark -->
+  <rect x="120" y="130" width="56" height="56" rx="12" fill="#0a0c10" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="2"/>
+  <path d="M135 147L149 158L135 169" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="152" y1="169" x2="164" y2="169" stroke="#34d399" stroke-width="4" stroke-linecap="round"/>
+
+  <text x="196" y="168" fill="#f1f5f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="30" font-weight="700">
+    bishweshwar<tspan fill="#64748b">.com</tspan>
+  </text>
+
+  <!-- Main Title -->
+  <text x="120" y="295" fill="#f1f5f9" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="64" font-weight="700" letter-spacing="-1.5">
+    Bishweshwar Shome
+  </text>
+
+  <!-- Subtitle -->
+  <text x="120" y="362" fill="#38bdf8" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="32" font-weight="600">
+    Senior Software Engineer · Go &amp; Distributed Systems
+  </text>
+
+  <text x="120" y="420" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="24">
+    Production Backend Architecture · Interactive Simulators · Interview Prep Hub
+  </text>
+
+  <!-- Pills -->
+  <rect x="120" y="468" width="130" height="40" rx="8" fill="#1e2433" stroke="#2a3346"/>
+  <text x="185" y="494" text-anchor="middle" fill="#38bdf8" font-family="ui-monospace, Menlo, monospace" font-size="18">Go / gRPC</text>
+
+  <rect x="268" y="468" width="210" height="40" rx="8" fill="#1e2433" stroke="#2a3346"/>
+  <text x="373" y="494" text-anchor="middle" fill="#34d399" font-family="ui-monospace, Menlo, monospace" font-size="18">Distributed Systems</text>
+
+  <rect x="496" y="468" width="165" height="40" rx="8" fill="#1e2433" stroke="#2a3346"/>
+  <text x="578" y="494" text-anchor="middle" fill="#c084fc" font-family="ui-monospace, Menlo, monospace" font-size="18">Cloud &amp; K8s</text>
+
+  <rect x="679" y="468" width="150" height="40" rx="8" fill="#1e2433" stroke="#2a3346"/>
+  <text x="754" y="494" text-anchor="middle" fill="#fbbf24" font-family="ui-monospace, Menlo, monospace" font-size="18">21 Learn Tracks</text>
+</svg>

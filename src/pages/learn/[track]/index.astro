@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { SITE } from '../../../data/site';
-import { LEARN_TRACKS, LEARNING_PATHS, getTrackById } from '../../../data/learnCurriculum';
+import { LEARN_TRACKS, LEARNING_PATHS } from '../../../data/learnCurriculum';
 import LessonCard from '../../../components/learn/LessonCard.astro';
 import { getCollection } from 'astro:content';
 
@@ -113,7 +113,7 @@ const nextTrack = curIdx >= 0 && curIdx < LEARN_TRACKS.length - 1 ? LEARN_TRACKS
       <!-- Track Navigation Footer -->
       <footer class="track-nav-footer">
         <a href="/learn" class="btn btn-secondary btn-sm">
-          &larr; Back to All 19 Tracks
+          &larr; Back to All {LEARN_TRACKS.length} Tracks
         </a>
 
         {nextTrack && (

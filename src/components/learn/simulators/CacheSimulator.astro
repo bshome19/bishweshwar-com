@@ -1,22 +1,18 @@
 ---
-// CacheSimulator.astro — Interactive Cache Hit/Miss, Eviction & Stampede Simulator
+import SimulatorShell from './SimulatorShell.astro';
 ---
 
-<div class="simulator-card" id="cache-simulator">
-  <div class="simulator-header">
-    <div class="sim-title-group">
-      <span class="badge badge-amber">SIMULATOR</span>
-      <h3 class="sim-title">Cache Topology, Eviction &amp; Hit-Rate Simulator</h3>
-    </div>
-    <button type="button" class="btn btn-secondary btn-sm" id="cache-sim-reset">Reset</button>
-  </div>
-
-  <p class="sim-desc">
+<SimulatorShell
+  id="cache-simulator"
+  title="Cache Topology, Eviction & Hit-Rate Simulator"
+  resetId="cache-sim-reset"
+  liveRegionId="cache-sim-status"
+>
+  <Fragment slot="description">
     Tune cache capacity, eviction strategy (LRU vs LFU), and traffic access distributions (Zipfian 80/20 vs Uniform). See how cache hit rate directly protects database throughput.
-  </p>
+  </Fragment>
 
   <div class="sim-grid">
-    <!-- Controls Pane -->
     <div class="sim-controls-pane">
       <div class="control-row">
         <label for="cache-size" class="control-label">
@@ -27,7 +23,7 @@
       </div>
 
       <div class="control-row">
-        <label class="control-label"><span>Eviction Policy:</span></label>
+        <span class="control-label">Eviction Policy:</span>
         <div class="policy-selector">
           <label class="radio-label">
             <input type="radio" name="eviction" value="lru" checked />
@@ -41,7 +37,7 @@
       </div>
 
       <div class="control-row">
-        <label class="control-label"><span>Traffic Access Pattern:</span></label>
+        <span class="control-label">Traffic Access Pattern:</span>
         <div class="policy-selector">
           <label class="radio-label">
             <input type="radio" name="distribution" value="pareto" checked />
@@ -59,7 +55,6 @@
       </div>
     </div>
 
-    <!-- Metrics Pane -->
     <div class="sim-output-pane">
       <div class="sim-stat-deck">
         <div class="stat-box">
@@ -76,14 +71,13 @@
         </div>
       </div>
 
-      <!-- Hit / Miss Bar Visualizer -->
       <div class="meter-card">
         <div class="meter-labels">
           <span class="meter-hit">Hits: <strong id="meter-hit-text">8,840</strong></span>
           <span class="meter-miss">Misses: <strong id="meter-miss-text">1,160</strong></span>
         </div>
-        <div class="meter-track" role="progressbar" aria-valuenow="88.4" aria-valuemin="0" aria-valuemax="100">
-          <div id="meter-fill" class="meter-fill" style="width: 88.4%;"></div>
+        <div id="cache-meter-track" class="meter-track cache-meter-track" role="progressbar" aria-valuenow="88.4" aria-valuemin="0" aria-valuemax="100">
+          <div id="meter-fill" class="meter-fill cache-meter-fill" style="width: 88.4%;"></div>
         </div>
       </div>
 
@@ -95,44 +89,56 @@
       </div>
     </div>
   </div>
-</div>
+</SimulatorShell>
 
-<script is:inline>
-  (() => {
-    const sizeSlider = document.getElementById('cache-size');
+<script>
+  function initCacheSimulator(): void {
+    const sizeSlider = document.getElementById('cache-size') as HTMLInputElement | null;
     const valSize = document.getElementById('val-cache-size');
     const statHitRate = document.getElementById('cache-stat-hitrate');
     const statDbLoad = document.getElementById('cache-stat-dbload');
     const statMem = document.getElementById('cache-stat-mem');
+    const meterTrack = document.getElementById('cache-meter-track');
     const meterFill = document.getElementById('meter-fill');
     const meterHitText = document.getElementById('meter-hit-text');
     const meterMissText = document.getElementById('meter-miss-text');
     const insightText = document.getElementById('cache-insight-text');
+    const liveStatus = document.getElementById('cache-sim-status');
     const btnRun = document.getElementById('btn-cache-run');
     const btnReset = document.getElementById('cache-sim-reset');
 
-    function update() {
+    if (
+      !sizeSlider ||
+      !valSize ||
+      !statHitRate ||
+      !statDbLoad ||
+      !statMem ||
+      !meterFill ||
+      !meterHitText ||
+      !meterMissText ||
+      !insightText
+    ) {
+      return;
+    }
+
+    const update = (): void => {
       const cap = parseInt(sizeSlider.value, 10);
       valSize.textContent = `${cap.toLocaleString()} keys`;
 
-      let eviction = 'lru';
-      document.querySelectorAll('input[name="eviction"]').forEach((r) => {
-        if (r.checked) eviction = r.value;
-      });
+      const checkedEviction = document.querySelector<HTMLInputElement>('input[name="eviction"]:checked');
+      const eviction = checkedEviction?.value || 'lru';
 
-      let dist = 'pareto';
-      document.querySelectorAll('input[name="distribution"]').forEach((r) => {
-        if (r.checked) dist = r.value;
-      });
+      const checkedDist = document.querySelector<HTMLInputElement>('input[name="distribution"]:checked');
+      const dist = checkedDist?.value || 'pareto';
 
       let hitRate = 0;
       if (dist === 'pareto') {
         const ratio = Math.min(1, cap / 2500);
-        hitRate = 0.70 + (0.28 * ratio);
+        hitRate = 0.70 + 0.28 * ratio;
         if (eviction === 'lfu') hitRate += 0.015;
       } else {
         const ratio = Math.min(1, cap / 10000);
-        hitRate = Math.min(0.55, 0.10 + (0.45 * ratio));
+        hitRate = Math.min(0.55, 0.10 + 0.45 * ratio);
       }
 
       hitRate = Math.min(0.99, Math.max(0.05, hitRate));
@@ -147,6 +153,7 @@
       statMem.textContent = `${memMb} MB`;
 
       meterFill.style.width = `${hitPct}%`;
+      meterTrack?.setAttribute('aria-valuenow', hitPct);
       meterHitText.textContent = hits.toLocaleString();
       meterMissText.textContent = misses.toLocaleString();
 
@@ -155,111 +162,38 @@
       } else {
         insightText.textContent = `Under Pareto skew, a modest ${cap.toLocaleString()}-key cache absorbs ${hitPct}% of incoming reads, cutting database connection saturation and disk read heads by ${Math.round(hitRate * 10)}x.`;
       }
-    }
 
-    sizeSlider?.addEventListener('input', update);
-    document.querySelectorAll('input[name="eviction"], input[name="distribution"]').forEach((input) => {
-      input.addEventListener('change', update);
-    });
+      if (liveStatus) {
+        liveStatus.textContent = `Hit rate ${hitPct}%, database load ${misses.toLocaleString()} QPS`;
+      }
+    };
 
+    sizeSlider.addEventListener('input', update);
+    document
+      .querySelectorAll<HTMLInputElement>('input[name="eviction"], input[name="distribution"]')
+      .forEach((input) => input.addEventListener('change', update));
     btnRun?.addEventListener('click', update);
 
     btnReset?.addEventListener('click', () => {
       sizeSlider.value = '1000';
-      const rLru = document.querySelector('input[name="eviction"][value="lru"]');
+      const rLru = document.querySelector<HTMLInputElement>('input[name="eviction"][value="lru"]');
       if (rLru) rLru.checked = true;
-      const rPareto = document.querySelector('input[name="distribution"][value="pareto"]');
+      const rPareto = document.querySelector<HTMLInputElement>('input[name="distribution"][value="pareto"]');
       if (rPareto) rPareto.checked = true;
       update();
     });
 
     update();
-  })();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initCacheSimulator, { once: true });
+  } else {
+    initCacheSimulator();
+  }
 </script>
 
 <style>
-  .simulator-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-lg);
-    padding: 1.75rem;
-    margin: 2.5rem 0;
-    box-shadow: var(--shadow-md);
-  }
-
-  .simulator-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.5rem;
-  }
-
-  .sim-title-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-
-  .sim-title {
-    font-size: 1.25rem;
-    margin: 0;
-  }
-
-  .sim-desc {
-    font-size: 0.9375rem;
-    color: var(--text-secondary);
-    margin-bottom: 1.5rem;
-    line-height: 1.5;
-  }
-
-  .sim-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-
-  @media (min-width: 768px) {
-    .sim-grid {
-      grid-template-columns: 1fr 1.2fr;
-    }
-  }
-
-  .sim-controls-pane {
-    background: var(--bg-base);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-  }
-
-  .control-row {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-
-  .control-label {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--text-primary);
-  }
-
-  .control-num {
-    font-family: var(--font-mono);
-    color: var(--accent-amber);
-    font-weight: 600;
-  }
-
-  .sim-slider {
-    width: 100%;
-    accent-color: var(--accent-amber);
-    cursor: pointer;
-  }
-
   .policy-selector {
     display: flex;
     flex-direction: column;
@@ -279,66 +213,6 @@
     accent-color: var(--accent-primary);
   }
 
-  .sim-actions {
-    margin-top: 0.5rem;
-  }
-
-  .sim-output-pane {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-  }
-
-  .sim-stat-deck {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-    gap: 0.75rem;
-  }
-
-  .stat-box {
-    background: var(--bg-base);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-sm);
-    padding: 0.85rem 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-  }
-
-  .stat-label {
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    color: var(--text-muted);
-  }
-
-  .stat-value {
-    font-family: var(--font-mono);
-    font-size: 1.25rem;
-    font-weight: 700;
-  }
-
-  .text-cyan { color: var(--accent-cyan); }
-  .text-emerald { color: var(--accent-emerald); }
-  .text-amber { color: var(--accent-amber); }
-
-  .meter-card {
-    background: var(--bg-base);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: 1rem 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-  }
-
-  .meter-labels {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.8125rem;
-    font-family: var(--font-mono);
-  }
-
   .meter-hit {
     color: var(--accent-emerald);
   }
@@ -347,40 +221,11 @@
     color: var(--accent-rose);
   }
 
-  .meter-track {
-    width: 100%;
-    height: 12px;
-    background: rgba(251, 113, 133, 0.2);
-    border-radius: var(--radius-full);
-    overflow: hidden;
+  .cache-meter-track {
+    background: color-mix(in srgb, var(--accent-rose) 22%, transparent);
   }
 
-  .meter-fill {
-    height: 100%;
+  .cache-meter-fill {
     background: var(--accent-emerald);
-    border-radius: var(--radius-full);
-    transition: width var(--transition-normal);
-  }
-
-  .insight-box {
-    background: rgba(56, 189, 248, 0.06);
-    border: 1px solid rgba(56, 189, 248, 0.2);
-    border-radius: var(--radius-md);
-    padding: 1rem 1.25rem;
-  }
-
-  .insight-title {
-    display: block;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--accent-primary);
-    margin-bottom: 0.35rem;
-  }
-
-  .insight-text {
-    font-size: 0.875rem;
-    color: var(--text-secondary);
-    line-height: 1.5;
-    margin: 0;
   }
 </style>

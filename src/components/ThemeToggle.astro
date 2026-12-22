@@ -79,13 +79,13 @@
   }
 </style>
 
-<script is:inline>
-  (() => {
+<script>
+  function initThemeToggle(): void {
     const button = document.getElementById('theme-toggle');
-    const sun = document.getElementById('theme-icon-sun');
-    const moon = document.getElementById('theme-icon-moon');
+    const sun = document.getElementById('theme-icon-sun') as HTMLElement | null;
+    const moon = document.getElementById('theme-icon-moon') as HTMLElement | null;
 
-    function updateIcons(theme) {
+    const updateIcons = (theme: string): void => {
       if (!sun || !moon) return;
       if (theme === 'light') {
         sun.style.display = 'none';
@@ -94,7 +94,7 @@
         sun.style.display = 'block';
         moon.style.display = 'none';
       }
-    }
+    };
 
     const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
     updateIcons(currentTheme);
@@ -103,8 +103,18 @@
       const current = document.documentElement.getAttribute('data-theme') || 'dark';
       const next = current === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
-      localStorage.setItem('theme', next);
+      try {
+        localStorage.setItem('theme', next);
+      } catch {
+        // ignore storage errors
+      }
       updateIcons(next);
     });
-  })();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initThemeToggle, { once: true });
+  } else {
+    initThemeToggle();
+  }
 </script>

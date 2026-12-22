@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import InterviewMindMap from '../../components/learn/InterviewMindMap.astro';
+import { SITE } from '../../data/site';
+import {
+  INTERVIEW_MIND_MAP_PILLARS,
+  TOTAL_MIND_MAP_CONCEPTS,
+} from '../../data/interviewMindMap';
+
+const pageTitle = `Senior Backend & Cloud Systems Interview Map — ${SITE.name}`;
+const pageDescription =
+  'Interactive Senior Backend and Cloud Systems mind map covering Golang internals, databases, AWS networking, Docker and Kubernetes, and system design across 5 pillars and 40 concepts with self-test mode and glossary.';
+const pageUrl = new URL('/learn/interview-map/', SITE.url).href;
+
+const learningResourceSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'LearningResource',
+  name: 'Senior Backend & Cloud Systems Interview Preparation Mind Map',
+  description: pageDescription,
+  url: pageUrl,
+  learningResourceType: 'Interactive Mind Map',
+  educationalLevel: 'Senior',
+  teaches: INTERVIEW_MIND_MAP_PILLARS.map((p) => p.title),
+  numberOfItems: TOTAL_MIND_MAP_CONCEPTS,
+  author: {
+    '@type': 'Person',
+    name: SITE.name,
+    url: SITE.url,
+  },
+  isPartOf: {
+    '@type': 'WebSite',
+    '@id': `${SITE.url}/#website`,
+  },
+};
+---
+
+<BaseLayout title={pageTitle} description={pageDescription} canonical={pageUrl}>
+  <script type="application/ld+json" set:html={JSON.stringify(learningResourceSchema)} />
+  <InterviewMindMap />
+</BaseLayout>

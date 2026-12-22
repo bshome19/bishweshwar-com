@@ -1,5 +1,7 @@
 ---
-interface SearchItem {
+import { INTERVIEW_MIND_MAP_PILLARS } from '../../data/interviewMindMap';
+
+export interface SearchItem {
   title: string;
   href: string;
   track: string;
@@ -13,6 +15,19 @@ interface Props {
 }
 
 const { items = [] } = Astro.props;
+
+const mindMapItems: SearchItem[] = INTERVIEW_MIND_MAP_PILLARS.flatMap((pillar) =>
+  pillar.nodes.map((node) => ({
+    title: node.title,
+    href: `/learn/interview-map/?concept=${encodeURIComponent(node.id)}`,
+    track: `interview-map · ${pillar.short}`,
+    level: 'senior',
+    concepts: [pillar.id, pillar.short.toLowerCase(), 'interview-map'],
+    description: node.points[0] || node.question,
+  }))
+);
+
+const allSearchItems: SearchItem[] = [...items, ...mindMapItems];
 ---
 
 <div class="learn-search-container">
@@ -25,7 +40,7 @@ const { items = [] } = Astro.props;
       type="search"
       id="learn-search-input"
       class="learn-search-input"
-      placeholder="Search concepts, patterns, algorithms (e.g. 'consistent hashing', 'lru', 'cap', 'solid')..."
+      placeholder="Search lessons, mind map concepts, patterns (e.g. 'raft', 'oom', 'consistent hashing')..."
       aria-label="Search lessons and architecture concepts"
       autocomplete="off"
     />
@@ -38,18 +53,55 @@ const { items = [] } = Astro.props;
       <p>No lessons or concepts matching your query.</p>
     </div>
   </div>
+
+  <script
+    type="application/json"
+    id="learn-search-data"
+    set:html={JSON.stringify(allSearchItems).replace(/</g, '\\u003c')}
+  />
 </div>
 
-<script is:inline define:vars={{ items }}>
-  (() => {
-    const input = document.getElementById('learn-search-input');
+<script>
+  interface SearchItem {
+    title: string;
+    href: string;
+    track: string;
+    level: string;
+    concepts: string[];
+    description?: string;
+  }
+
+  function isSafeHref(href: string): boolean {
+    return href.startsWith('/') && !href.startsWith('//');
+  }
+
+  function initLearnSearch(): void {
+    const input = document.getElementById('learn-search-input') as HTMLInputElement | null;
     const panel = document.getElementById('search-results-panel');
     const list = document.getElementById('search-results-list');
     const empty = document.getElementById('search-empty-state');
-    if (!input || !panel || !list || !empty) return;
+    const dataEl = document.getElementById('learn-search-data');
+    if (!input || !panel || !list || !empty || !dataEl) return;
+
+    let items: SearchItem[] = [];
+    try {
+      const parsed: unknown = JSON.parse(dataEl.textContent || '[]');
+      if (Array.isArray(parsed)) {
+        items = parsed as SearchItem[];
+      }
+    } catch {
+      items = [];
+    }
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === '/' && document.activeElement !== input) {
+      const active = document.activeElement as HTMLElement | null;
+      const isTyping =
+        active?.tagName === 'INPUT' ||
+        active?.tagName === 'TEXTAREA' ||
+        active?.tagName === 'SELECT' ||
+        Boolean(active?.isContentEditable);
+
+      if (e.key === '/' && !isTyping) {
         e.preventDefault();
         input.focus();
       } else if (e.key === 'Escape' && document.activeElement === input) {
@@ -58,61 +110,92 @@ const { items = [] } = Astro.props;
       }
     });
 
-    input.addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
       if (!q) {
         panel.style.display = 'none';
-        list.innerHTML = '';
+        list.replaceChildren();
         return;
       }
 
-      const matches = items.filter((item) => {
-        const titleMatch = item.title.toLowerCase().includes(q);
-        const trackMatch = item.track.toLowerCase().includes(q);
-        const conceptMatch = item.concepts.some((c) => c.toLowerCase().includes(q));
-        const descMatch = item.description?.toLowerCase().includes(q) || false;
-        return titleMatch || trackMatch || conceptMatch || descMatch;
-      }).slice(0, 8);
+      const matches = items
+        .filter((item) => {
+          const titleMatch = item.title.toLowerCase().includes(q);
+          const trackMatch = item.track.toLowerCase().includes(q);
+          const conceptMatch = item.concepts.some((c) => c.toLowerCase().includes(q));
+          const descMatch = item.description?.toLowerCase().includes(q) || false;
+          return titleMatch || trackMatch || conceptMatch || descMatch;
+        })
+        .slice(0, 10);
 
       if (matches.length === 0) {
-        list.innerHTML = '';
+        list.replaceChildren();
         empty.style.display = 'block';
         panel.style.display = 'block';
-      } else {
-        empty.style.display = 'none';
-        list.innerHTML = matches.map((item) => `
-          <a href="${item.href}" class="search-result-item" role="option">
-            <div class="result-title-row">
-              <span class="result-title">${escapeHtml(item.title)}</span>
-              <span class="badge result-badge">${escapeHtml(item.track)}</span>
-            </div>
-            ${item.description ? `<p class="result-desc">${escapeHtml(item.description)}</p>` : ''}
-            ${item.concepts && item.concepts.length ? `
-              <div class="result-concepts">
-                ${item.concepts.slice(0, 3).map((c) => `<span class="result-concept">#${escapeHtml(c)}</span>`).join('')}
-              </div>
-            ` : ''}
-          </a>
-        `).join('');
-        panel.style.display = 'block';
+        return;
       }
+
+      const fragment = document.createDocumentFragment();
+      for (const item of matches) {
+        const link = document.createElement('a');
+        link.href = isSafeHref(item.href) ? item.href : '/learn/';
+        link.className = 'search-result-item';
+        link.setAttribute('role', 'option');
+
+        const titleRow = document.createElement('div');
+        titleRow.className = 'result-title-row';
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'result-title';
+        titleSpan.textContent = item.title;
+
+        const badgeSpan = document.createElement('span');
+        badgeSpan.className = 'badge result-badge';
+        badgeSpan.textContent = item.track;
+
+        titleRow.append(titleSpan, badgeSpan);
+        link.appendChild(titleRow);
+
+        if (item.description) {
+          const desc = document.createElement('p');
+          desc.className = 'result-desc';
+          desc.textContent = item.description;
+          link.appendChild(desc);
+        }
+
+        if (item.concepts && item.concepts.length > 0) {
+          const conceptsRow = document.createElement('div');
+          conceptsRow.className = 'result-concepts';
+          for (const concept of item.concepts.slice(0, 3)) {
+            const tag = document.createElement('span');
+            tag.className = 'result-concept';
+            tag.textContent = `#${concept}`;
+            conceptsRow.appendChild(tag);
+          }
+          link.appendChild(conceptsRow);
+        }
+
+        fragment.appendChild(link);
+      }
+
+      empty.style.display = 'none';
+      list.replaceChildren(fragment);
+      panel.style.display = 'block';
     });
 
     document.addEventListener('click', (e) => {
-      if (!input.contains(e.target) && !panel.contains(e.target)) {
+      const target = e.target as Node | null;
+      if (target && !input.contains(target) && !panel.contains(target)) {
         panel.style.display = 'none';
       }
     });
+  }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-  })();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initLearnSearch, { once: true });
+  } else {
+    initLearnSearch();
+  }
 </script>
 
 <style>
@@ -149,7 +232,7 @@ const { items = [] } = Astro.props;
 
   .learn-search-input:focus {
     border-color: var(--accent-primary);
-    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 20%, transparent);
   }
 
   .search-kbd {
@@ -183,7 +266,7 @@ const { items = [] } = Astro.props;
     flex-direction: column;
   }
 
-  .search-result-item {
+  :global(.learn-search-container .search-result-item) {
     padding: 1rem 1.25rem;
     border-bottom: 1px solid var(--border-subtle);
     text-decoration: none !important;
@@ -193,35 +276,36 @@ const { items = [] } = Astro.props;
     transition: background-color var(--transition-fast);
   }
 
-  .search-result-item:last-child {
+  :global(.learn-search-container .search-result-item:last-child) {
     border-bottom: none;
   }
 
-  .search-result-item:hover, .search-result-item:focus {
+  :global(.learn-search-container .search-result-item:hover),
+  :global(.learn-search-container .search-result-item:focus) {
     background: var(--bg-elevated);
   }
 
-  .result-title-row {
+  :global(.learn-search-container .result-title-row) {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
   }
 
-  .result-title {
+  :global(.learn-search-container .result-title) {
     font-size: 0.9375rem;
     font-weight: 600;
     color: var(--text-primary);
   }
 
-  .result-badge {
+  :global(.learn-search-container .result-badge) {
     font-size: 0.7rem;
     text-transform: uppercase;
     background: var(--bg-muted);
     color: var(--accent-primary);
   }
 
-  .result-desc {
+  :global(.learn-search-container .result-desc) {
     font-size: 0.8125rem;
     color: var(--text-secondary);
     margin: 0;
@@ -233,14 +317,14 @@ const { items = [] } = Astro.props;
     -webkit-box-orient: vertical;
   }
 
-  .result-concepts {
+  :global(.learn-search-container .result-concepts) {
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
     margin-top: 0.2rem;
   }
 
-  .result-concept {
+  :global(.learn-search-container .result-concept) {
     font-family: var(--font-mono);
     font-size: 0.7rem;
     color: var(--accent-cyan);

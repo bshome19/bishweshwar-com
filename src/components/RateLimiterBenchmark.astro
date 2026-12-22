@@ -217,36 +217,41 @@
   .text-amber { color: var(--accent-amber); }
 </style>
 
-<script is:inline>
-  (() => {
-    const qpsSlider = document.getElementById('qps-slider');
+<script>
+  interface BenchmarkProfile {
+    name: string;
+    ns: number;
+    bytes: number;
+    allocs: number;
+  }
+
+  const ALGORITHMS: Record<string, BenchmarkProfile> = {
+    token: { name: 'Token Bucket', ns: 36.58, bytes: 0, allocs: 0 },
+    swc: { name: 'Sliding Window Counter', ns: 32.62, bytes: 0, allocs: 0 },
+    swl: { name: 'Sliding Window Log', ns: 1456, bytes: 0, allocs: 0 },
+  };
+
+  function initRateLimiterBenchmark(): void {
+    const qpsSlider = document.getElementById('qps-slider') as HTMLInputElement | null;
     const qpsVal = document.getElementById('qps-val');
     const statLatency = document.getElementById('stat-latency');
     const statAlloc = document.getElementById('stat-alloc');
     const statAllocSub = document.getElementById('stat-alloc-sub');
     const statCpu = document.getElementById('stat-cpu');
-    const algInputs = document.querySelectorAll('input[name="alg"]');
+    const algInputs = document.querySelectorAll<HTMLInputElement>('input[name="alg"]');
 
-    const ALGORITHMS = {
-      token: { name: 'Token Bucket', ns: 36.58, bytes: 0, allocs: 0 },
-      swc: { name: 'Sliding Window Counter', ns: 32.62, bytes: 0, allocs: 0 },
-      swl: { name: 'Sliding Window Log', ns: 1456, bytes: 0, allocs: 0 },
-    };
+    if (!qpsSlider) return;
 
-    function update() {
-      const qps = parseInt(qpsSlider?.value || '100000', 10);
-      let selectedAlg = 'token';
-      algInputs.forEach((input) => {
-        if (input.checked) selectedAlg = input.value;
-      });
+    const update = (): void => {
+      const qps = parseInt(qpsSlider.value || '100000', 10);
+      const selected = document.querySelector<HTMLInputElement>('input[name="alg"]:checked');
+      const profile = ALGORITHMS[selected?.value || 'token'] || ALGORITHMS.token;
 
-      const profile = ALGORITHMS[selectedAlg];
       if (qpsVal) qpsVal.textContent = `${qps.toLocaleString()} QPS`;
       if (statLatency) statLatency.textContent = `${profile.ns.toFixed(2)} ns`;
 
       const totalBytesPerSec = qps * profile.bytes;
-      const totalCpuNsPerSec = qps * profile.ns;
-      const totalCpuMsPerSec = totalCpuNsPerSec / 1000000;
+      const totalCpuMsPerSec = (qps * profile.ns) / 1_000_000;
       const corePct = (totalCpuMsPerSec / 1000) * 100;
 
       if (statAlloc) {
@@ -258,7 +263,9 @@
           const mb = (totalBytesPerSec / (1024 * 1024)).toFixed(2);
           statAlloc.textContent = `${mb} MB/sec`;
           statAlloc.className = 'stat-value text-amber';
-          if (statAllocSub) statAllocSub.textContent = `${(qps * profile.allocs).toLocaleString()} heap allocs/sec (causes GC cycles)`;
+          if (statAllocSub) {
+            statAllocSub.textContent = `${(qps * profile.allocs).toLocaleString()} heap allocs/sec (causes GC cycles)`;
+          }
         }
       }
 
@@ -267,11 +274,16 @@
         const sub = statCpu.nextElementSibling;
         if (sub) sub.textContent = `${corePct.toFixed(2)}% of a single CPU core`;
       }
-    }
+    };
 
-    qpsSlider?.addEventListener('input', update);
+    qpsSlider.addEventListener('input', update);
     algInputs.forEach((input) => input.addEventListener('change', update));
-
     update();
-  })();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initRateLimiterBenchmark, { once: true });
+  } else {
+    initRateLimiterBenchmark();
+  }
 </script>

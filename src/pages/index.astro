@@ -2,6 +2,8 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE, EXPERIENCES } from '../data/site';
 import { getCollection } from 'astro:content';
+import { LEARN_TRACKS } from '../data/learnCurriculum';
+import { HOME_SIMULATOR_PREVIEWS } from '../data/profile';
 
 const allBlogPosts = await getCollection('blog', ({ data }) => !data.draft);
 const latestPosts = allBlogPosts
@@ -134,7 +136,7 @@ const featuredLabs = allLabs
         <div class="learn-feature-content">
           <div class="learn-badge-row">
             <span class="badge badge-purple">SYSTEM DESIGN PLATFORM</span>
-            <span class="badge badge-cyan">19 TRACKS &bull; 8 SIMULATORS</span>
+            <span class="badge badge-cyan">{LEARN_TRACKS.length} TRACKS &bull; 8 SIMULATORS</span>
             <span class="badge badge-amber">HLD + LLD + AI ARCHITECTURE</span>
           </div>
           <h2 class="learn-feature-title">Master System Design &amp; Distributed Systems</h2>
@@ -143,7 +145,7 @@ const featuredLabs = allLabs
           </p>
           <div class="learn-feature-actions">
             <a href="/learn" class="btn btn-primary learn-btn-primary">
-              Explore 19 Curriculum Tracks &rarr;
+              Explore {LEARN_TRACKS.length} Curriculum Tracks &rarr;
             </a>
             <a href="/learn/playground" class="btn btn-secondary">
               Interactive Simulators Playground ⚡
@@ -151,12 +153,11 @@ const featuredLabs = allLabs
           </div>
         </div>
         <div class="learn-simulators-preview">
-          <div class="sim-pill"><span>⚡</span> Consistent Hashing Ring</div>
-          <div class="sim-pill"><span>🛡️</span> Multi-Strategy Rate Limiter</div>
-          <div class="sim-pill"><span>🚀</span> LRU Cache + Doubly Linked List</div>
-          <div class="sim-pill"><span>🧮</span> Little's Law Capacity Calculator</div>
-          <div class="sim-pill"><span>🌐</span> Network RTT &amp; Retry Storms</div>
-          <div class="sim-pill"><span>📬</span> Queue Backpressure &amp; Lag</div>
+          {
+            HOME_SIMULATOR_PREVIEWS.map((sim) => (
+              <div class="sim-pill"><span>{sim.icon}</span> {sim.label}</div>
+            ))
+          }
         </div>
       </div>
     </div>
@@ -737,7 +738,7 @@ const featuredLabs = allLabs
     display: grid;
     grid-template-columns: 1fr;
     gap: 0.65rem;
-    background: var(--bg-subtle);
+    background: var(--bg-base);
     padding: 1.25rem;
     border-radius: var(--radius-md);
     border: 1px solid var(--border-subtle);

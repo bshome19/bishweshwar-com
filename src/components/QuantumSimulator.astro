@@ -308,9 +308,9 @@
   }
 </style>
 
-<script is:inline>
-  (() => {
-    const slider = document.getElementById('theta-slider');
+<script>
+  function initQuantumSimulator(): void {
+    const slider = document.getElementById('theta-slider') as HTMLInputElement | null;
     const thetaDisplay = document.getElementById('theta-display');
     const alphaVal = document.getElementById('alpha-val');
     const betaVal = document.getElementById('beta-val');
@@ -326,9 +326,11 @@
     const shotStats = document.getElementById('shot-stats');
     const shots0 = document.getElementById('shots-0');
     const shots1 = document.getElementById('shots-1');
-    const gateButtons = document.querySelectorAll('.gate-btn');
+    const gateButtons = document.querySelectorAll<HTMLButtonElement>('.gate-btn');
 
-    function updateQuantumState(theta) {
+    if (!slider) return;
+
+    const updateQuantumState = (theta: number): void => {
       const alpha = Math.cos(theta);
       const beta = Math.sin(theta);
       const prob0 = alpha * alpha;
@@ -344,23 +346,22 @@
       if (prob1Text) prob1Text.textContent = `${(prob1 * 100).toFixed(1)}%`;
       if (probBar0) probBar0.style.width = `${(prob0 * 100).toFixed(1)}%`;
       if (probBar1) probBar1.style.width = `${(prob1 * 100).toFixed(1)}%`;
-    }
+    };
 
-    slider?.addEventListener('input', (e) => {
-      const theta = parseFloat(e.target.value);
-      updateQuantumState(theta);
+    slider.addEventListener('input', () => {
+      updateQuantumState(parseFloat(slider.value));
     });
 
     gateButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         const angle = parseFloat(btn.getAttribute('data-angle') || '0');
-        if (slider) slider.value = angle.toString();
+        slider.value = String(angle);
         updateQuantumState(angle);
       });
     });
 
     measureBtn?.addEventListener('click', () => {
-      const theta = parseFloat(slider?.value || '0');
+      const theta = parseFloat(slider.value || '0');
       const prob1 = Math.sin(theta) ** 2;
       const collapsed = Math.random() < prob1 ? 1 : 0;
       if (latestCollapse) {
@@ -370,27 +371,27 @@
     });
 
     sample100Btn?.addEventListener('click', () => {
-      const theta = parseFloat(slider?.value || '0');
+      const theta = parseFloat(slider.value || '0');
       const prob1 = Math.sin(theta) ** 2;
       let count0 = 0;
       let count1 = 0;
 
       for (let i = 0; i < 100; i++) {
-        if (Math.random() < prob1) {
-          count1++;
-        } else {
-          count0++;
-        }
+        if (Math.random() < prob1) count1++;
+        else count0++;
       }
 
-      if (shots0) shots0.textContent = count0.toString();
-      if (shots1) shots1.textContent = count1.toString();
+      if (shots0) shots0.textContent = String(count0);
+      if (shots1) shots1.textContent = String(count1);
       if (shotStats) shotStats.style.display = 'block';
     });
 
-    // Initialize state
-    if (slider) {
-      updateQuantumState(parseFloat(slider.value));
-    }
-  })();
+    updateQuantumState(parseFloat(slider.value));
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initQuantumSimulator, { once: true });
+  } else {
+    initQuantumSimulator();
+  }
 </script>

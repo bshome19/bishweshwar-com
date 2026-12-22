@@ -42,7 +42,7 @@ const featuredLessons = allLessons.slice(0, 6);
       <div class="container">
         <div class="hero-badge-row">
           <span class="badge badge-cyan">SYSTEM DESIGN HUB</span>
-          <span class="badge badge-purple">19 Tracks</span>
+          <span class="badge badge-purple">{LEARN_TRACKS.length} Tracks</span>
           <span class="badge badge-amber">8 Interactive Simulators</span>
         </div>
 
@@ -56,10 +56,13 @@ const featuredLessons = allLessons.slice(0, 6);
 
         <div class="hero-cta-row">
           <a href="#curriculum-tracks" class="btn btn-primary">
-            Explore 19 Curriculum Tracks &darr;
+            Explore {LEARN_TRACKS.length} Curriculum Tracks &darr;
           </a>
-          <a href="/learn/playground" class="btn btn-secondary">
-            Interactive Playground 🔬
+          <a href="/learn/interview-map/" class="btn btn-secondary">
+            Interview Mind Map &rarr;
+          </a>
+          <a href="/learn/playground/" class="btn btn-secondary">
+            Interactive Playground
           </a>
           <a href="#learning-paths" class="btn btn-secondary">
             Guided Career Paths &rarr;
@@ -95,27 +98,49 @@ const featuredLessons = allLessons.slice(0, 6);
       </div>
     </section>
 
-    <!-- Featured Interactive Sandbox Callout -->
+    <!-- Featured Interactive Sandbox & Interview Map Callout -->
     <section class="section playground-banner-section">
       <div class="container">
-        <div class="playground-banner">
-          <div class="banner-content">
-            <span class="badge badge-amber">HANDS-ON SIMULATORS</span>
-            <h2 class="banner-title">The Interactive Architecture Sandbox</h2>
-            <p class="banner-desc">
-              Test failure scenarios in your browser: inject network latency, trigger cache stampedes, rebalance consistent hash rings, and simulate consumer backpressure.
-            </p>
-            <div class="banner-pills">
-              <span class="pill-item">⚡ HTTP Timeout Simulator</span>
-              <span class="pill-item">💾 Cache Eviction Engine</span>
-              <span class="pill-item">🌐 Consistent Hashing Ring</span>
-              <span class="pill-item">🛑 Rate Limiter Playground</span>
-              <span class="pill-item">📬 Queue Backpressure</span>
-              <span class="pill-item">📐 Capacity Calculator</span>
+        <div class="featured-tools-grid">
+          <div class="playground-banner">
+            <div class="banner-content">
+              <span class="badge badge-amber">HANDS-ON SIMULATORS</span>
+              <h2 class="banner-title">The Interactive Architecture Sandbox</h2>
+              <p class="banner-desc">
+                Test failure scenarios in your browser: inject network latency, trigger cache stampedes, rebalance consistent hash rings, and simulate consumer backpressure.
+              </p>
+              <div class="banner-pills">
+                <span class="pill-item">⚡ HTTP Timeout Simulator</span>
+                <span class="pill-item">💾 Cache Eviction Engine</span>
+                <span class="pill-item">🌐 Consistent Hashing Ring</span>
+                <span class="pill-item">🛑 Rate Limiter Playground</span>
+                <span class="pill-item">📬 Queue Backpressure</span>
+                <span class="pill-item">📐 Capacity Calculator</span>
+              </div>
+              <a href="/learn/playground/" class="btn btn-primary">
+                Launch All 8 Simulators &rarr;
+              </a>
             </div>
-            <a href="/learn/playground" class="btn btn-primary">
-              Launch All 8 Simulators &rarr;
-            </a>
+          </div>
+
+          <div class="playground-banner interview-map-banner">
+            <div class="banner-content">
+              <span class="badge badge-cyan">INTERACTIVE MIND MAP</span>
+              <h2 class="banner-title">Senior Backend &amp; Cloud Interview Map</h2>
+              <p class="banner-desc">
+                Navigate 5 core pillars and 40 senior-level concepts—Go internals, databases, AWS networking, Docker/K8s, and system design—with Self-Test Mode, a 30-term glossary, and mastery tracking.
+              </p>
+              <div class="banner-pills">
+                <span class="pill-item pill-cyan">Golang Internals</span>
+                <span class="pill-item pill-cyan">Databases &amp; Raft</span>
+                <span class="pill-item pill-cyan">AWS Networking</span>
+                <span class="pill-item pill-cyan">Docker &amp; K8s</span>
+                <span class="pill-item pill-cyan">System Design</span>
+              </div>
+              <a href="/learn/interview-map/" class="btn btn-primary">
+                Open Interactive Map &rarr;
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -127,7 +152,7 @@ const featuredLessons = allLessons.slice(0, 6);
         <div class="section-header">
           <div>
             <span class="badge badge-cyan">FULL CURRICULUM</span>
-            <h2 class="section-title">Explore All 19 Architecture Tracks</h2>
+            <h2 class="section-title">Explore All {LEARN_TRACKS.length} Architecture Tracks</h2>
           </div>
         </div>
 
@@ -266,12 +291,45 @@ const featuredLessons = allLessons.slice(0, 6);
     padding: 2rem 0;
   }
 
+  .featured-tools-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  @media (min-width: 900px) {
+    .featured-tools-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
   .playground-banner {
+    display: flex;
+    flex-direction: column;
     background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-elevated) 100%);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-lg);
-    padding: 2.5rem;
+    padding: 2rem;
     box-shadow: var(--shadow-md);
+  }
+
+  .interview-map-banner {
+    border-color: color-mix(in srgb, var(--accent-primary) 40%, var(--border-default));
+  }
+
+  .banner-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    align-items: flex-start;
+  }
+
+  .banner-content .btn {
+    margin-top: auto;
+  }
+
+  .pill-cyan {
+    color: var(--accent-primary);
   }
 
   .banner-title {

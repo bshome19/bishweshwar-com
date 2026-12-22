@@ -216,10 +216,10 @@ const categories = ['All', ...new Set(posts.map((p) => p.data.category))];
   }
 </style>
 
-<script is:inline>
-  (() => {
-    const filterButtons = document.querySelectorAll('.filter-btn');
-    const cards = document.querySelectorAll('.post-card');
+<script>
+  function initBlogFilters(): void {
+    const filterButtons = document.querySelectorAll<HTMLButtonElement>('.filter-btn');
+    const cards = document.querySelectorAll<HTMLElement>('.post-card');
 
     filterButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -231,16 +231,17 @@ const categories = ['All', ...new Set(posts.map((p) => p.data.category))];
         btn.setAttribute('aria-selected', 'true');
 
         const cat = btn.getAttribute('data-category');
-
         cards.forEach((card) => {
           const cardCat = card.getAttribute('data-category');
-          if (cat === 'All' || cardCat === cat) {
-            card.style.display = 'flex';
-          } else {
-            card.style.display = 'none';
-          }
+          card.style.display = cat === 'All' || cardCat === cat ? 'flex' : 'none';
         });
       });
     });
-  })();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initBlogFilters, { once: true });
+  } else {
+    initBlogFilters();
+  }
 </script>

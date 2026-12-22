@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE } from '../data/site';
+import { CONTACT_CHANNELS } from '../data/profile';
 ---
 
 <BaseLayout title={`Contact — ${SITE.name}`} description="Get in touch with Bishweshwar Shome regarding distributed systems, backend engineering, or technical advisory.">
@@ -120,24 +121,16 @@ import { SITE } from '../data/site';
           <div class="card channel-card">
             <h3 class="channel-title">Professional Networks</h3>
             <ul class="networks-list">
-              <li>
-                <a href={SITE.social.linkedin} target="_blank" rel="noopener noreferrer" class="network-item">
-                  <span class="network-name">LinkedIn</span>
-                  <span class="network-meta">/in/bshome19 ↗</span>
-                </a>
-              </li>
-              <li>
-                <a href={SITE.social.github} target="_blank" rel="noopener noreferrer" class="network-item">
-                  <span class="network-name">GitHub</span>
-                  <span class="network-meta">/bshome19 ↗</span>
-                </a>
-              </li>
-              <li>
-                <a href={SITE.social.medium} target="_blank" rel="noopener noreferrer" class="network-item">
-                  <span class="network-name">Medium</span>
-                  <span class="network-meta">/@bshome19 ↗</span>
-                </a>
-              </li>
+              {
+                CONTACT_CHANNELS.map((channel) => (
+                  <li>
+                    <a href={channel.href} target="_blank" rel="noopener noreferrer" class="network-item">
+                      <span class="network-name">{channel.name}</span>
+                      <span class="network-meta">{channel.handle}</span>
+                    </a>
+                  </li>
+                ))
+              }
             </ul>
           </div>
 
@@ -341,30 +334,31 @@ import { SITE } from '../data/site';
   }
 </style>
 
-<script is:inline>
-  (() => {
-    const form = document.getElementById('contact-form');
+<script>
+  import { SITE } from '../data/site';
+
+  function initContactForm(): void {
+    const form = document.getElementById('contact-form') as HTMLFormElement | null;
     const successAlert = document.getElementById('form-success');
     const errorAlert = document.getElementById('form-error');
-    const nameInput = document.getElementById('contact-name');
-    const emailInput = document.getElementById('contact-email');
-    const subjectInput = document.getElementById('contact-subject');
-    const messageInput = document.getElementById('contact-message');
-    const botInput = document.getElementById('form-botcheck');
+    const nameInput = document.getElementById('contact-name') as HTMLInputElement | null;
+    const emailInput = document.getElementById('contact-email') as HTMLInputElement | null;
+    const subjectInput = document.getElementById('contact-subject') as HTMLInputElement | null;
+    const messageInput = document.getElementById('contact-message') as HTMLTextAreaElement | null;
+    const botInput = document.getElementById('form-botcheck') as HTMLInputElement | null;
 
     const nameError = document.getElementById('name-error');
     const emailError = document.getElementById('email-error');
     const subjectError = document.getElementById('subject-error');
     const messageError = document.getElementById('message-error');
 
-    function validateEmail(email) {
-      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-    }
+    if (!form) return;
 
-    form?.addEventListener('submit', (e) => {
+    const validateEmail = (email: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+    form.addEventListener('submit', (e) => {
       e.preventDefault();
 
-      // Reset errors
       if (nameError) nameError.style.display = 'none';
       if (emailError) emailError.style.display = 'none';
       if (subjectError) subjectError.style.display = 'none';
@@ -374,9 +368,7 @@ import { SITE } from '../data/site';
 
       let valid = true;
 
-      // Honeypot spam check
       if (botInput && botInput.value.trim() !== '') {
-        // Silently ignore bots
         if (successAlert) successAlert.style.display = 'block';
         return;
       }
@@ -411,18 +403,22 @@ import { SITE } from '../data/site';
         return;
       }
 
-      // Simulate secure client-side mailto dispatch or webhook handling
-      const mailtoUri = `mailto:bshome19@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(
+      const mailtoUri = `mailto:${SITE.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(
         `From: ${name} (${email})\n\nMessage:\n${message}`
       )}`;
 
       if (successAlert) successAlert.style.display = 'block';
       form.reset();
 
-      // Open email client in background as guaranteed fallback
       setTimeout(() => {
         window.location.href = mailtoUri;
       }, 700);
     });
-  })();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initContactForm, { once: true });
+  } else {
+    initContactForm();
+  }
 </script>

@@ -1,22 +1,19 @@
 ---
-// LruCachePlayground.astro — Interactive Doubly Linked List + Hash Map LRU Visualizer
+import SimulatorShell from './SimulatorShell.astro';
 ---
 
-<div class="simulator-card" id="lru-playground">
-  <div class="simulator-header">
-    <div class="sim-title-group">
-      <span class="badge badge-amber">SIMULATOR</span>
-      <h3 class="sim-title">LRU Cache: Doubly-Linked List &amp; Hash Map Playground</h3>
-    </div>
-    <button type="button" class="btn btn-secondary btn-sm" id="lru-reset-btn">Reset Cache</button>
-  </div>
-
-  <p class="sim-desc">
-    Interactive visualization of how an <strong>LRU Cache</strong> achieves guaranteed $O(1)$ key lookup and $O(1)$ node promotion. Click keys below to trigger cache reads and watch node pointers splice in real time.
-  </p>
+<SimulatorShell
+  id="lru-playground"
+  title="LRU Cache: Doubly-Linked List & Hash Map Playground"
+  resetId="lru-reset-btn"
+  resetLabel="Reset Cache"
+  liveRegionId="lru-sim-status"
+>
+  <Fragment slot="description">
+    Interactive visualization of how an <strong>LRU Cache</strong> achieves guaranteed <code>O(1)</code> key lookup and <code>O(1)</code> node promotion. Click keys below to trigger cache reads and watch node pointers splice in real time.
+  </Fragment>
 
   <div class="lru-interactive-zone">
-    <!-- Key Invocation Bar -->
     <div class="key-buttons-deck">
       <span class="keys-deck-label">Click a Key to <code>get(key)</code>:</span>
       <div class="keys-grid">
@@ -29,7 +26,6 @@
       </div>
     </div>
 
-    <!-- Linked List Visualizer -->
     <div class="chain-visualizer-card">
       <div class="chain-header">
         <span class="chain-caption">Doubly Linked List (Capacity: 4 Nodes)</span>
@@ -37,15 +33,14 @@
       </div>
 
       <div class="chain-container" aria-live="polite">
-        <div class="sentinel-node head">HEAD<br><small>Most Recent</small></div>
+        <div class="sentinel-node head">HEAD<br /><small>Most Recent</small></div>
         <div class="pointer-arrow">&harr;</div>
         <div id="lru-nodes-list" class="nodes-list"></div>
         <div class="pointer-arrow">&harr;</div>
-        <div class="sentinel-node tail">TAIL<br><small>Eviction Target</small></div>
+        <div class="sentinel-node tail">TAIL<br /><small>Eviction Target</small></div>
       </div>
     </div>
 
-    <!-- Pointers Log -->
     <div class="pointer-log-card">
       <span class="log-title">Step-by-Step O(1) Pointer Splicing Log:</span>
       <div id="lru-log-feed" class="log-feed">
@@ -53,67 +48,125 @@
       </div>
     </div>
   </div>
-</div>
+</SimulatorShell>
 
-<script is:inline>
-  (() => {
+<script>
+  interface LruActionInfo {
+    type: string;
+    hit: boolean;
+    key?: string;
+    pos?: number;
+    evicted?: string | null;
+    summary: string;
+  }
+
+  function initLruPlayground(): void {
     const CAPACITY = 4;
-    let list = ['user:104', 'user:103', 'user:102', 'user:101']; // Head to Tail
+    let list: string[] = ['user:104', 'user:103', 'user:102', 'user:101'];
 
     const nodesList = document.getElementById('lru-nodes-list');
     const logFeed = document.getElementById('lru-log-feed');
     const actionStatus = document.getElementById('lru-action-status');
+    const liveStatus = document.getElementById('lru-sim-status');
     const resetBtn = document.getElementById('lru-reset-btn');
-    const keyBtns = document.querySelectorAll('.lru-key-btn');
+    const keyBtns = document.querySelectorAll<HTMLButtonElement>('.lru-key-btn');
 
-    function render(actionInfo) {
-      if (!nodesList) return;
+    if (!nodesList || !logFeed || !actionStatus) return;
 
-      nodesList.innerHTML = list.map((item, idx) => `
-        <div class="lru-node ${idx === 0 ? 'highlight-head' : ''}">
-          <div class="node-id">${item}</div>
-          <div class="node-idx">${idx === 0 ? 'MRU' : idx === list.length - 1 ? 'LRU' : `pos #${idx + 1}`}</div>
-        </div>
-        ${idx < list.length - 1 ? '<div class="pointer-arrow">&harr;</div>' : ''}
-      `).join('');
+    const render = (actionInfo?: LruActionInfo): void => {
+      const fragment = document.createDocumentFragment();
+      list.forEach((item, idx) => {
+        const node = document.createElement('div');
+        node.className = idx === 0 ? 'lru-node highlight-head' : 'lru-node';
+
+        const idEl = document.createElement('div');
+        idEl.className = 'node-id';
+        idEl.textContent = item;
+
+        const idxEl = document.createElement('div');
+        idxEl.className = 'node-idx';
+        idxEl.textContent = idx === 0 ? 'MRU' : idx === list.length - 1 ? 'LRU' : `pos #${idx + 1}`;
+
+        node.append(idEl, idxEl);
+        fragment.appendChild(node);
+
+        if (idx < list.length - 1) {
+          const arrow = document.createElement('div');
+          arrow.className = 'pointer-arrow';
+          arrow.textContent = '↔';
+          fragment.appendChild(arrow);
+        }
+      });
+      nodesList.replaceChildren(fragment);
 
       if (actionInfo) {
-        logFeed.innerHTML = `
-          <div class="log-entry">
-            <strong>${actionInfo.type}:</strong> ${actionInfo.detail}
-          </div>
-        `;
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        const strong = document.createElement('strong');
+        strong.textContent = `${actionInfo.type}: `;
+        entry.appendChild(strong);
+
+        if (actionInfo.hit && actionInfo.key && actionInfo.pos) {
+          const keyCode = document.createElement('code');
+          keyCode.textContent = actionInfo.key;
+          entry.append(
+            document.createTextNode('Key '),
+            keyCode,
+            document.createTextNode(
+              ` located in HashMap in O(1). Detached node from position #${actionInfo.pos} and linked to HEAD (MRU). 0 database queries incurred.`
+            )
+          );
+        } else if (!actionInfo.hit && actionInfo.key) {
+          const keyCode = document.createElement('code');
+          keyCode.textContent = actionInfo.key;
+          const evictedCode = document.createElement('code');
+          evictedCode.textContent = actionInfo.evicted || 'none';
+          const headKeyCode = document.createElement('code');
+          headKeyCode.textContent = actionInfo.key;
+          entry.append(
+            document.createTextNode('Key '),
+            keyCode,
+            document.createTextNode(' not found in cache. Read from database, evicted oldest tail node '),
+            evictedCode,
+            document.createTextNode(' in O(1), and inserted '),
+            headKeyCode,
+            document.createTextNode(' at HEAD.')
+          );
+        } else {
+          entry.appendChild(document.createTextNode(actionInfo.summary));
+        }
+
+        logFeed.replaceChildren(entry);
         actionStatus.textContent = actionInfo.type;
         actionStatus.className = `badge ${actionInfo.hit ? 'badge-emerald' : 'badge-amber'}`;
+        if (liveStatus) liveStatus.textContent = actionInfo.summary;
       }
-    }
+    };
 
-    function handleAccess(key) {
+    const handleAccess = (key: string): void => {
       const idx = list.indexOf(key);
-
       if (idx !== -1) {
-        // Cache Hit: splice out and move to front
         list.splice(idx, 1);
         list.unshift(key);
         render({
           type: 'CACHE HIT',
           hit: true,
-          detail: `Key <code>${key}</code> located in HashMap in O(1). Detached node from position #${idx + 1} and linked to HEAD (MRU). 0 database queries incurred.`,
+          key,
+          pos: idx + 1,
+          summary: `Cache hit for ${key}, promoted to HEAD`,
         });
       } else {
-        // Cache Miss: evict tail if full, then prepend
-        let evicted = null;
-        if (list.length >= CAPACITY) {
-          evicted = list.pop();
-        }
+        const evicted = list.length >= CAPACITY ? list.pop() || null : null;
         list.unshift(key);
         render({
           type: 'CACHE MISS & EVICTION',
           hit: false,
-          detail: `Key <code>${key}</code> not found in cache. Read from database, evicted oldest tail node <code>${evicted}</code> in O(1), and inserted <code>${key}</code> at HEAD.`,
+          key,
+          evicted,
+          summary: `Cache miss for ${key}, evicted ${evicted || 'none'}`,
         });
       }
-    }
+    };
 
     keyBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -127,49 +180,21 @@
       render({
         type: 'RESET',
         hit: true,
-        detail: 'Cache restored to default state with keys [user:104, 103, 102, 101].',
+        summary: 'Cache restored to default state with keys [user:104, 103, 102, 101].',
       });
     });
 
     render();
-  })();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initLruPlayground, { once: true });
+  } else {
+    initLruPlayground();
+  }
 </script>
 
 <style>
-  .simulator-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-lg);
-    padding: 1.75rem;
-    margin: 2.5rem 0;
-    box-shadow: var(--shadow-md);
-  }
-
-  .simulator-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.5rem;
-  }
-
-  .sim-title-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-
-  .sim-title {
-    font-size: 1.25rem;
-    margin: 0;
-  }
-
-  .sim-desc {
-    font-size: 0.9375rem;
-    color: var(--text-secondary);
-    margin-bottom: 1.5rem;
-    line-height: 1.5;
-  }
-
   .lru-interactive-zone {
     display: flex;
     flex-direction: column;
@@ -238,18 +263,6 @@
     color: var(--text-muted);
   }
 
-  .badge-emerald {
-    background: rgba(52, 211, 153, 0.1);
-    color: var(--accent-emerald);
-    border-color: rgba(52, 211, 153, 0.25);
-  }
-
-  .badge-amber {
-    background: rgba(251, 191, 36, 0.1);
-    color: var(--accent-amber);
-    border-color: rgba(251, 191, 36, 0.25);
-  }
-
   .chain-container {
     display: flex;
     align-items: center;
@@ -269,13 +282,13 @@
   }
 
   .sentinel-node.head {
-    background: rgba(6, 182, 212, 0.1);
+    background: color-mix(in srgb, var(--accent-cyan) 10%, transparent);
     border: 1px solid var(--accent-cyan);
     color: var(--accent-cyan);
   }
 
   .sentinel-node.tail {
-    background: rgba(251, 113, 133, 0.1);
+    background: color-mix(in srgb, var(--accent-rose) 10%, transparent);
     border: 1px solid var(--accent-rose);
     color: var(--accent-rose);
   }
@@ -293,7 +306,7 @@
     gap: 0.5rem;
   }
 
-  .lru-node {
+  :global(#lru-playground .lru-node) {
     background: var(--bg-surface);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-sm);
@@ -303,25 +316,25 @@
     transition: transform var(--transition-fast), border-color var(--transition-fast);
   }
 
-  .lru-node.highlight-head {
+  :global(#lru-playground .lru-node.highlight-head) {
     border-color: var(--accent-emerald);
-    box-shadow: 0 0 10px rgba(52, 211, 153, 0.2);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent-emerald) 20%, transparent);
   }
 
-  .node-id {
+  :global(#lru-playground .node-id) {
     font-family: var(--font-mono);
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--text-primary);
   }
 
-  .node-idx {
+  :global(#lru-playground .node-idx) {
     font-family: var(--font-mono);
     font-size: 0.7rem;
     color: var(--text-muted);
   }
 
-  .pointer-arrow {
+  :global(#lru-playground .pointer-arrow) {
     color: var(--text-muted);
     font-size: 1.1rem;
     font-weight: 700;
@@ -349,15 +362,15 @@
     line-height: 1.5;
   }
 
-  .log-entry {
+  :global(#lru-playground .log-entry) {
     margin: 0;
   }
 
-  .log-entry strong {
+  :global(#lru-playground .log-entry strong) {
     color: var(--text-primary);
   }
 
-  .log-entry code {
+  :global(#lru-playground .log-entry code) {
     color: var(--accent-primary);
   }
 </style>
