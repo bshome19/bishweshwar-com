@@ -1,24 +1,17 @@
 ---
 id: case-study-rate-limiter
-title: "Deep Dive: Building a Distributed Rate Limiter"
+title: "Case study: a distributed rate limiter"
+description: "One limit across many servers and regions, and what to do when the shared counter disappears."
 track: case-studies
-module: distributed-rate-limiter
-level: all
-duration: 25
+level: intermediate
 prerequisites: [machine-coding-rate-limiter, distributed-systems-cap-pacelc]
 concepts: [distributed-rate-limiting, token-bucket, redis, lua-scripting, consistency, sliding-window]
-tags: [all, case-study, rate-limiter, distributed, redis]
-interactive:
-  type: architecture-evolution
-  enabled: true
+tags: [case-study, rate-limiter, distributed, redis]
+simulator: failover
 order: 2
 ---
 
-# Deep Dive: Building a Distributed Rate Limiter
-
 Rate limiting is a deceptively simple concept — "allow at most N requests per minute per client." The single-process version is straightforward (we built three algorithms in the machine-coding track). The distributed version — across multiple API servers, at massive scale, with consistency guarantees — reveals real engineering challenges.
-
----
 
 ## The Problem: Multiple Servers, One Rate Limit
 
@@ -27,8 +20,6 @@ You have 10 API servers behind a load balancer. Each client is rate-limited to 1
 If each server maintains its own counter, a client could send 100 requests to each of the 10 servers — 1,000 total requests — and no individual server would flag a violation.
 
 **You need shared state.** All servers must agree on the current count for each client.
-
----
 
 ## Solution: Centralized State in Redis
 
@@ -41,7 +32,9 @@ Redis is the natural choice: it's fast (sub-millisecond operations), it supports
 local key = KEYS[1]
 local capacity = tonumber(ARGV[1])
 local refill_rate = tonumber(ARGV[2])
-local now = tonumber(ARGV[3])
+-- Redis's own clock, because the servers' clocks may disagree
+local t = redis.call('TIME')
+local now = tonumber(t[1]) + tonumber(t[2]) / 1000000
 
 local bucket = redis.call('HMGET', key, 'tokens', 'last_refill')
 local tokens = tonumber(bucket[1]) or capacity
@@ -57,15 +50,13 @@ if tokens >= 1 then
     allowed = 1
 end
 
-redis.call('HMSET', key, 'tokens', tostring(tokens), 'last_refill', tostring(now))
+redis.call('HSET', key, 'tokens', tostring(tokens), 'last_refill', tostring(now))
 redis.call('EXPIRE', key, math.ceil(capacity / refill_rate) * 2)
 
 return allowed
 ```
 
 The Lua script runs atomically in Redis — no race condition even with 10 concurrent API servers executing it simultaneously for the same client.
-
----
 
 ## Challenge: What If Redis Goes Down?
 
@@ -77,11 +68,9 @@ Redis is now a single point of failure. If Redis is unavailable, rate limiting s
 
 **Fail closed**: If Redis is down, reject all requests. The system is protected but users are blocked. Appropriate for systems where overload would be catastrophic.
 
-**Local fallback**: If Redis is down, fall back to per-server rate limiting. Each server maintains its own counter. The rate limit is less accurate (a client gets N×servers the intended limit) but it's better than nothing.
+**Local fallback**: If Redis is down, fall back to per-server rate limiting. Each server keeps its own counter and allows its share: with 10 servers, a tenth of the limit each. If you forget to divide, a client gets 10 times the intended limit. The simulator below shows this approach.
 
-**Redis with replication**: Use Redis Sentinel or Redis Cluster for high availability. If the primary fails, a replica takes over in seconds.
-
----
+**Redis with replication**: Use Redis Sentinel or Redis Cluster for high availability. If the primary fails, a replica takes over in seconds. You still need one of the options above for those seconds. Replication is also asynchronous, so the replica may have missed the latest counts.
 
 ## Challenge: Scale Beyond One Redis Instance
 
@@ -89,9 +78,7 @@ At extreme scale (millions of clients, hundreds of thousands of rate limit check
 
 **Shard the rate limit state**: Hash the client ID to determine which Redis shard holds their state. Each shard handles a subset of clients. Rate limit checks are distributed across shards.
 
-This is consistent hashing applied to rate limiting — the same concept from the databases track.
-
----
+Redis Cluster does this for you. It maps each key to one of 16,384 hash slots and spreads the slots over the shards.
 
 ## Challenge: Multi-Region Rate Limiting
 
@@ -107,8 +94,6 @@ But a sophisticated client could send 100 requests to the US region and 100 to t
 
 **Central rate limiting**: All rate limit checks go to a single central Redis. Adds latency (cross-region round-trip) but is perfectly accurate. Only viable for latency-tolerant rate limiting.
 
----
-
 ## The Honest Summary
 
 Distributed rate limiting is a spectrum of trade-offs:
@@ -121,6 +106,6 @@ Distributed rate limiting is a spectrum of trade-offs:
 | Cross-region synced | Approximate | Good | High |
 | Central Redis | Perfect | Worst | Low |
 
-Most production systems use "single Redis per region with fail-open" — good accuracy, good latency, and acceptable behavior during Redis failures. Perfect accuracy across regions is rarely worth the added complexity.
+A good starting point is one Redis per region, with a local fallback or failing open: good accuracy, good latency, and acceptable behavior during Redis failures. Perfect accuracy across regions is rarely worth the added complexity.
 
-This case study illustrates how a "simple" feature (count requests) becomes genuinely complex when distributed across multiple servers, regions, and failure modes.
+I wrote more about the local fallback in [Keeping rate limits when Redis goes down](/blog/multi-tier-failover-distributed-rate-limiting/).

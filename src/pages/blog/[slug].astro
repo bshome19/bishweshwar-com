@@ -1,31 +1,51 @@
 ---
+import { render } from 'astro:content';
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
-import { getCollection } from 'astro:content';
+import { formatDate, getPosts, postHref, readingMinutes } from '../../lib/content';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog', ({ data }) => !data.draft);
-  return posts.map((post) => ({
-    params: { slug: post.slug },
-    props: { post },
-  }));
+  const posts = await getPosts();
+  return posts.map((post, i) => ({ params: { slug: post.id }, props: { post, older: posts[i + 1], newer: posts[i - 1] } }));
 }
 
-const { post } = Astro.props;
-const { Content } = await post.render();
+const { post, older, newer } = Astro.props;
+const { title, description, pubDate, updatedDate, original } = post.data;
+const { Content, headings } = await render(post);
 ---
 
 <ArticleLayout
-  title={post.data.title}
-  description={post.data.description}
-  pubDate={post.data.pubDate}
-  updatedDate={post.data.updatedDate}
-  category={post.data.category}
-  tags={post.data.tags}
-  readingTime={post.data.readingTime}
-  canonicalUrl={post.data.canonicalUrl}
-  externalUrl={post.data.externalUrl}
-  section="Blog"
-  sectionHref="/blog"
+  {title}
+  {description}
+  {headings}
+  trail={[{ name: 'Blog', href: '/blog/' }]}
+  schemaType="BlogPosting"
+  published={pubDate}
+  updated={updatedDate}
 >
+  <Fragment slot="meta">
+    <p>
+      Published {formatDate(pubDate)}{updatedDate && `, updated ${formatDate(updatedDate)}`}. {readingMinutes(post.body)} minute read.
+    </p>
+    {
+      original && (
+        <p>
+          First published on <a href={original.url}>{original.name}</a>.
+        </p>
+      )
+    }
+  </Fragment>
   <Content />
+  <nav slot="after" class="more" aria-label="Other posts">
+    {newer && <p>Newer: <a href={postHref(newer)}>{newer.data.title}</a></p>}
+    {older && <p>Older: <a href={postHref(older)}>{older.data.title}</a></p>}
+  </nav>
 </ArticleLayout>
+
+<style>
+  .more {
+    margin-top: 3rem;
+    display: grid;
+    gap: 0.4rem;
+    font-size: 1.06rem;
+  }
+</style>

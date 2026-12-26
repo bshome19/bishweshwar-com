@@ -1,20 +1,14 @@
 ---
 id: databases-indexes-btrees-lsm
-title: "Why Databases Have Indexes (And What They Actually Are)"
+title: "Why databases have indexes"
+description: "How B-trees and LSM-trees find a row without reading the whole table, and what they cost when you write."
 track: databases
-module: storage-internals
 level: intermediate
-duration: 25
 prerequisites: [foundations-computer-architecture]
 concepts: [indexes, b-tree, lsm-tree, wal, sstable, bloom-filter, write-amplification]
-tags: [intermediate, databases, indexes, b-tree, lsm-tree, storage]
-interactive:
-  type: btree-visualizer
-  enabled: true
+tags: [databases, indexes, b-tree, lsm-tree, storage]
 order: 1
 ---
-
-# Why Databases Have Indexes (And What They Actually Are)
 
 Here's a question: how does your database find a row?
 
@@ -32,13 +26,11 @@ This is called a **full table scan**. For a table with 100 rows, it's instant. F
 
 So the database needs something better. And figuring out what "better" looks like — from first principles — is actually the story of how B-Trees were invented.
 
----
-
 ## Attempt 1: Keep the Table Sorted
 
 "If the database read every row in order," you might think, "couldn't I keep the table sorted by email? Then I could binary search — check the middle, go left or right, halve the space each time. A billion rows, only 30 checks."
 
-Yes! That's already much better. Binary search on a sorted list is O(log n) instead of O(n). For a billion rows: 1 billion reads becomes ~30 reads. That's a billion times better.
+Yes! That's already much better. Binary search on a sorted list is O(log n) instead of O(n). For a billion rows: 1 billion reads becomes ~30 reads.
 
 But there's a problem. A table is a physical file on disk. If you sort it by `email`, you've fixed the order of the rows. Now run this query:
 
@@ -51,8 +43,6 @@ The rows are sorted by email. `user_id = 42` could be anywhere. You're back to s
 And this isn't a theoretical problem. Real tables are queried by many different columns: by `user_id`, by `email`, by `created_at`, by `status`. You can't sort the table by all of them at once — there's only one physical order.
 
 **Core insight**: You can't sort the main table to suit every query, because the table can only have one physical order.
-
----
 
 ## Attempt 2: Separate the Lookup Structure from the Data
 
@@ -68,8 +58,6 @@ Now a query by email:
 And a query by `user_id`? Build another index on `user_id`. You can have many indexes on the same table, each sorted by a different column.
 
 This solves the original problem. But now a new question: **what data structure should the index be?**
-
----
 
 ## The Data Structure Problem
 
@@ -90,15 +78,13 @@ Each node in a binary tree holds one key and two child pointers. To search a tre
 
 This is disastrous for a disk-based database. We need something much more cache-friendly.
 
----
-
 ## The B-Tree: Designed for Disk
 
 The B-Tree (invented by Rudolf Bayer and Ed McCreight at Boeing in 1970) solves the disk problem with one elegant insight:
 
 **Instead of storing one key per node, store *many* keys per node.**
 
-A typical B-Tree node holds 100-1000 keys (depending on key size and the configured "page size"). Each node exactly fills one disk page (typically 4KB or 16KB). Reading a node = one disk I/O.
+A typical B-Tree node holds 100-1000 keys (depending on key size and the configured "page size"). Each node fills one page (8KB in PostgreSQL, 16KB in MySQL's InnoDB). Reading a node = one disk I/O.
 
 Here's why this matters:
 
@@ -114,21 +100,21 @@ Depth for 1M keys = log₁₀₀₀(1,000,000) = 2 levels
 
 That's the magic. By making each node hold 1000 keys instead of 1, the tree gets much *wider* and much *shallower*. A three-level B-Tree can hold **a billion keys** with only 3 disk reads per lookup.
 
-And because each node fills exactly one disk page, the OS and CPU can cache entire nodes in the buffer pool. Hot nodes (like the root and first level) stay permanently in memory. Most lookups in a busy database never touch disk at all.
+And because each node fills exactly one disk page, the database can keep entire nodes in memory, in its buffer pool. Hot nodes (like the root and first level) stay permanently in memory. Most lookups in a busy database never touch disk at all.
 
 ### How B-Tree Lookups Work
 
 Suppose we have this (simplified) B-Tree indexing emails:
 
 ```
-              [davis, johnson, smith]
-             /          |            \
-  [adams, brown]  [garcia, harris]  [taylor, wilson]
+                    [davis, johnson, smith]
+           /             |             |            \
+  [adams, brown]  [garcia, harris]  [kim, lopez]  [taylor, wilson]
 ```
 
 To find 'garcia@example.com':
-1. Start at root: `davis < garcia < johnson`, so go to the middle child
-2. Middle child: `garcia` is here! Return the row pointer.
+1. Start at root: `davis < garcia < johnson`, so go to the second child
+2. Second child: `garcia` is here! Return the row pointer.
 
 That's 2 node reads. In a real database with millions of rows, it's 3-4.
 
@@ -139,8 +125,6 @@ What happens when you insert a new email that goes in a node that's already full
 The B-Tree **splits** the node: it takes the middle key, moves it up to the parent, and creates two new nodes. If the parent overflows, it splits too. This propagates up the tree, maintaining the property that all leaves are at the same depth (the tree stays "balanced").
 
 This is why B-Trees have consistently good performance even as data grows — they reorganize themselves automatically.
-
----
 
 ## Why PostgreSQL and MySQL Use B+ Trees (Not B-Trees)
 
@@ -161,8 +145,6 @@ In a B-Tree, you'd need to traverse the entire tree to find all matching keys �
 
 This is also why indexes on primary keys in databases like MySQL (InnoDB) are called "clustered indexes" — the entire row data lives in the leaf nodes of the B+ Tree on the primary key. Secondary indexes (on other columns) store the primary key values as pointers to the main structure.
 
----
-
 ## The Problem B-Trees Don't Solve: Write Performance
 
 B-Trees are excellent for read-heavy workloads. But they have a painful weakness: **writes**.
@@ -176,8 +158,6 @@ Worse: **random writes** to disk are slow. Updating a node in the middle of a B-
 
 For write-heavy workloads — logging systems, time-series databases, event stores — B-Trees are the wrong tool.
 
----
-
 ## LSM-Trees: Turning Random Writes into Sequential Writes
 
 The **Log-Structured Merge-Tree** (LSM-Tree) takes a completely different approach, based on one key insight:
@@ -186,9 +166,9 @@ The **Log-Structured Merge-Tree** (LSM-Tree) takes a completely different approa
 
 Here's how an LSM-Tree works:
 
-**Step 1: Write everything to an in-memory buffer (memtable)**
+**Step 1: Append to a log, then write to memory**
 
-When you insert a row, it goes into a sorted in-memory data structure called a **memtable**. This is instant — RAM writes are nanoseconds.
+When you insert a row, the database first appends it to a **write-ahead log** (WAL) on disk, so a crash can't lose it. Then it adds the row to a sorted structure in memory called the **memtable**. The append is sequential and the memory write is nearly free.
 
 **Step 2: When the memtable fills, flush it to disk as an SSTable**
 
@@ -204,7 +184,7 @@ As you accumulate SSTables, reading becomes slower (you might need to check many
 
 ```
 Write path:
-User writes → Memtable (RAM) → WAL (disk, sequential) → SSTable (disk, sequential)
+User writes → WAL (disk, sequential) → Memtable (RAM) → later: SSTable (disk, sequential)
 
 Read path:
 User reads → Check Memtable → Check SSTable₁ → Check SSTable₂ → ...
@@ -220,12 +200,10 @@ LSM-Trees win at writes:
 
 LSM-Trees lose at reads:
 - Finding a key might require checking many SSTables
-- **Bloom filters** (a probabilistic data structure) help — they can tell you with near-certainty that a key is *not* in a given SSTable, allowing you to skip it without reading it
+- **Bloom filters** (a probabilistic data structure) help — they answer "definitely not here" or "maybe here". On a "definitely not", the database skips that SSTable without reading it
 - But reads are still generally slower than B-Trees for point lookups
 
 And LSM-Trees have **write amplification**: every byte written by the user is eventually written to disk multiple times — once to the WAL, once to the first SSTable, once during each compaction. This wears SSDs faster.
-
----
 
 ## What Actually Happens During a Database Write
 
@@ -235,14 +213,12 @@ You run: `INSERT INTO users (email, name) VALUES ('alice@example.com', 'Alice')`
 
 **In PostgreSQL (B-Tree based):**
 1. Database receives the query
-2. **WAL first**: Before anything else, write the change to the Write-Ahead Log — a sequential append to a log file. This is what makes writes *durable*. If the machine crashes after this step, the WAL can replay the write.
-3. **In-memory modification**: The relevant B-Tree page is modified in the database's **buffer pool** (its in-memory cache of disk pages)
-4. **Background flush**: Eventually, the modified pages are written back to disk. This is *not* synchronous with your INSERT statement — the WAL ensures durability, so the actual data file write can be deferred.
-5. **Index updates**: Every index on this table also needs an update. Each index is a separate B-Tree. Each might require its own WAL entry and page modifications.
+2. **In memory**: The row goes into a page of the table in the **buffer pool**, the database's own cache of disk pages. In PostgreSQL the table is a heap, an unordered pile of rows.
+3. **Indexes**: Every index on the table gets a new entry too. Each index is a separate B-Tree.
+4. **WAL**: Each of these changes is also recorded in the Write-Ahead Log. At commit, the log is flushed to disk, and only then does the client hear that the write succeeded. After a crash, the database replays the log.
+5. **Background flush**: The changed pages themselves are written to disk later. The WAL already made the write durable, so there is no hurry.
 
-This is why indexes have a cost on writes. Adding 5 indexes to a table means a single INSERT modifies 6 B-Tree structures (1 table + 5 indexes). The more indexes, the slower your writes.
-
----
+This is why indexes have a cost on writes. With 5 indexes, a single INSERT changes the table and 5 B-Trees. The more indexes, the slower your writes.
 
 ## Choosing the Right Tool
 
@@ -261,8 +237,6 @@ Use an **LSM-Tree based database** (Cassandra, RocksDB, ScyllaDB) when:
 
 There's no universally correct answer. The right answer depends on your access patterns.
 
----
-
 ## The Deeper Lesson
 
 The reason B-Trees and LSM-Trees both exist isn't because engineers couldn't agree on one. It's because **they optimize for genuinely different things** — and different workloads need different optimizations.
@@ -270,5 +244,3 @@ The reason B-Trees and LSM-Trees both exist isn't because engineers couldn't agr
 B-Trees are optimized for random reads (lookup any key quickly). LSM-Trees are optimized for sequential writes (write as fast as possible, sort things out later).
 
 Understanding *why* each structure exists — what problem it was designed to solve and what it sacrifices to solve it — is the skill that lets you reason about any new data structure you encounter. Ask: what is this optimized for? What does it sacrifice? Does my workload match the optimization?
-
-In the next lesson, we'll look at what happens when your data grows beyond what one database can handle — and how sharding and replication introduce a whole new class of problems.

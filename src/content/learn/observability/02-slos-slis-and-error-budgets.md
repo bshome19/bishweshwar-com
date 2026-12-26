@@ -1,26 +1,18 @@
 ---
 id: observability-slos-error-budgets
-title: "SLOs and Error Budgets: Measuring Reliability as a Product Decision"
+title: "SLOs and error budgets"
+description: "Choose how reliable a service should be, measure it, and use the difference to decide when to ship."
 track: observability
-module: reliability-measurement
 level: advanced
-duration: 18
 prerequisites: [observability-three-pillars]
 concepts: [slo, sli, sla, error-budget, reliability-target, burn-rate, toil]
-tags: [advanced, observability, slo, sli, error-budget, reliability]
-interactive:
-  type: error-budget
-  enabled: true
+tags: [observability, slo, sli, error-budget, reliability]
 order: 2
 ---
-
-# SLOs and Error Budgets: Measuring Reliability as a Product Decision
 
 How reliable should your system be? "As reliable as possible" isn't an answer — it's an aspiration that leads to infinite cost and zero feature velocity.
 
 Reliability is a product decision, not a technical one. And SLOs (Service Level Objectives) are the framework that makes that decision explicit, measurable, and actionable.
-
----
 
 ## The Three Terms
 
@@ -29,8 +21,6 @@ Reliability is a product decision, not a technical one. And SLOs (Service Level 
 **SLO (Service Level Objective)**: A target for an SLI. "99.9% of requests should succeed" or "p99 latency should be under 200ms." SLOs are the goals you set.
 
 **SLA (Service Level Agreement)**: A contractual commitment to meet an SLO, with financial penalties if you don't. SLAs are the promises you make to customers (and you should always set SLOs tighter than SLAs — give yourself headroom).
-
----
 
 ## What "99.9% Available" Actually Means
 
@@ -44,11 +34,9 @@ Availability targets are commonly expressed as "nines":
 | 99.99% ("four nines") | 52.6 minutes | 4.38 minutes |
 | 99.999% ("five nines") | 5.26 minutes | 26.3 seconds |
 
-Each additional nine is approximately 10x harder and 10x more expensive to achieve. Going from 99.9% to 99.99% doesn't mean "a little more reliable" — it means "10x less downtime allowed," which requires fundamentally different engineering practices (redundancy, failover, multi-region deployment).
+Each additional nine is much harder and more expensive than the last. Going from 99.9% to 99.99% doesn't mean "a little more reliable" — it means "10x less downtime allowed," which requires fundamentally different engineering practices (redundancy, failover, multi-region deployment).
 
 **The key question**: What does your product actually need? A developer tool used during business hours probably needs 99.9%. A stock trading platform needs 99.99%+. An internal dashboard might be fine at 99%.
-
----
 
 ## Error Budgets: Spending Unreliability Wisely
 
@@ -70,15 +58,13 @@ With error budgets: "We have 30 minutes of error budget remaining this month. We
 
 **If you have excess error budget**: Ship more aggressively! You're being too cautious. The error budget says you have room for more risk.
 
----
-
 ## Choosing the Right SLIs
 
 Not all metrics make good SLIs. Good SLIs measure what users experience, not what the system does internally.
 
 **Good SLIs**:
 - Percentage of HTTP requests that return successfully (2xx) within 200ms
-- Percentage of database queries that complete within 50ms
+
 - Percentage of messages processed within 5 seconds of being published
 - Data freshness: percentage of time the dashboard reflects data less than 60 seconds old
 
@@ -88,8 +74,6 @@ Not all metrics make good SLIs. Good SLIs measure what users experience, not wha
 - Uptime of a single component (the system might be available even if one component is down)
 
 **The test**: If this SLI degrades, will users notice? If yes, it's a good SLI. If not, it's an internal metric (useful for debugging, not for SLOs).
-
----
 
 ## Burn Rate Alerting
 
@@ -109,8 +93,6 @@ Alert conditions:
 ```
 
 This eliminates alert fatigue (no pages for brief spikes) while catching slow burns that traditional alerting misses.
-
----
 
 ## The Cultural Shift
 

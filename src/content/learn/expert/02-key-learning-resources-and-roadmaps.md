@@ -1,31 +1,23 @@
 ---
 id: expert-learning-resources
-title: "Where to Go From Here: Resources, Books, and Continued Learning"
+title: "Books, blogs and what to do next"
+description: "The resources I would start with after these lessons, and how to practise."
 track: expert
-module: learning-roadmap
 level: expert
-duration: 15
 prerequisites: []
 concepts: [learning-resources, books, blogs, communities, practice, deliberate-learning]
-tags: [expert, resources, learning, books, roadmap]
-interactive:
-  type: resource-list
-  enabled: false
+tags: [resources, learning, books, roadmap]
 order: 2
 ---
 
-# Where to Go From Here: Resources, Books, and Continued Learning
-
-This platform is a starting point. The lessons here introduce concepts, build intuition, and show how things connect. Deep mastery comes from applying these concepts to real systems, reading source material, and learning from practitioners.
+This site is a starting point. The lessons here introduce concepts, build intuition, and show how things connect. The rest comes from applying these concepts to real systems, reading source material, and learning from practitioners.
 
 Here are the resources that matter most, organized by what they teach.
 
----
-
 ## The Essential Books
 
-**Designing Data-Intensive Applications** (Martin Kleppmann, 2017)
-The single most important book for understanding distributed systems and data architecture. Covers storage engines, replication, partitioning, transactions, consistency, batch and stream processing — all with remarkable clarity. If you read one book after completing this platform, make it this one.
+**Designing Data-Intensive Applications** (Martin Kleppmann)
+The best single book on distributed systems and data architecture. Covers storage engines, replication, partitioning, transactions, consistency, batch and stream processing — all very clearly. Get the latest edition. If you read one book after completing this site, make it this one.
 
 **System Design Interview** (Alex Xu, Volumes 1 & 2)
 Practical walkthroughs of designing real systems (rate limiter, notification system, chat, search autocomplete). Good for seeing how concepts combine in specific scenarios.
@@ -42,22 +34,18 @@ The foundational text on SRE practices: SLOs, error budgets, toil reduction, inc
 **Understanding Distributed Systems** (Roberto Vitillo)
 A more approachable alternative to DDIA for those who find Kleppmann dense. Covers similar ground with more diagrams and less formal rigor.
 
----
-
 ## Blogs and Engineering Resources
 
 **Engineering blogs from companies operating at scale:**
 
-- **Meta Engineering**: facebook.com/engineering — Distributed systems, ML infrastructure, data center design
+- **Meta Engineering**: engineering.fb.com — Distributed systems, ML infrastructure, data center design
 - **Netflix Tech Blog**: netflixtechblog.com — Chaos engineering, microservices, streaming architecture
-- **Uber Engineering**: eng.uber.com — Real-time systems, geospatial, market-making algorithms
+- **Uber Engineering**: uber.com/blog/engineering — Real-time systems, geospatial data, matching riders and drivers
 - **Cloudflare Blog**: blog.cloudflare.com — DNS, CDN, DDoS mitigation, Workers architecture
 - **Stripe Engineering**: stripe.com/blog/engineering — API design, idempotency, financial systems
 - **AWS Architecture Blog**: aws.amazon.com/blogs/architecture — Reference architectures, best practices
 
-These blogs describe real-world systems at real scale — not theoretical exercises. They're invaluable for understanding how concepts from this platform play out in production.
-
----
+These blogs describe real-world systems at real scale — not theoretical exercises. They're invaluable for understanding how concepts from this site play out in production.
 
 ## GitHub Repositories for Deep Dives
 
@@ -70,15 +58,13 @@ A curated collection of articles and papers on scalability, availability, stabil
 **ByteByteGo** (bytebytego/system-design-101)
 Visual guides to system design concepts. Good for quick refreshers and visual learners.
 
----
-
 ## How to Practice
 
 **Reading isn't enough.** Understanding comes from building.
 
 1. **Build toy versions**: Implement a key-value store, a message queue, a distributed hash table. The implementation reveals the edge cases that theory glosses over.
 
-2. **Read source code**: Read the source of Redis (remarkably readable C), SQLite (exquisitely documented), or etcd (Go-based Raft implementation). Seeing how production systems implement the concepts from this platform is deeply educational.
+2. **Read source code**: Read the source of Redis (remarkably readable C), SQLite (exquisitely documented), or etcd (Go-based Raft implementation). Seeing how production systems implement the concepts from this site is deeply educational.
 
 3. **Operate systems in production**: Nothing teaches reliability like being paged at 3am. Run a side project with real users — even a small one — and experience the full lifecycle of building, deploying, monitoring, and maintaining.
 
@@ -86,12 +72,10 @@ Visual guides to system design concepts. Good for quick refreshers and visual le
 
 5. **Contribute to open source**: Contributing to projects like Kubernetes, PostgreSQL, Redis, or Kafka exposes you to engineering practices, code review standards, and design philosophies that no course can teach.
 
----
-
 ## The Meta-Skill: Learning How to Learn
 
-The specific technologies in this platform will evolve. Kafka might be replaced by something better. New databases will emerge. New architectural patterns will be invented.
+The specific technologies in this site will evolve. Kafka might be replaced by something better. New databases will emerge. New architectural patterns will be invented.
 
 What won't change are the **underlying principles**: latency is bounded by physics, consistency and availability trade off, every abstraction leaks, systems fail in unexpected ways, and simplicity is the most valuable and hardest-to-achieve property of any design.
 
-Master the principles. Stay curious about the implementations. Build things. Break things. Fix them. That's how expertise develops.
+So learn the principles, and then build something small and break it on purpose.

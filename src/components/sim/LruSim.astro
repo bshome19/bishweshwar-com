@@ -1,0 +1,126 @@
+---
+import Sim from './Sim.astro';
+
+const { level } = Astro.props as { level?: 2 | 3 };
+---
+
+<Sim sim="lru-cache" level={level}>
+  <Fragment slot="intro">
+    A cache with room for four keys. Reading or writing a key moves it to the front. When the cache is full, the key at the
+    back goes.
+  </Fragment>
+  <Fragment slot="controls">
+    <div class="field">
+      <label for="lru-key">Key</label>
+      <input type="text" id="lru-key" name="key" value="E" maxlength="8" required />
+    </div>
+    <div class="actions">
+      <button type="button" class="btn btn-primary" data-action="get">Get</button>
+      <button type="button" class="btn" data-action="put">Put</button>
+    </div>
+  </Fragment>
+  <ol class="lru-list" data-out="list"></ol>
+  <p class="sim-note" data-out="note" aria-live="polite">Try getting A, then putting E.</p>
+</Sim>
+
+<script>
+  import { Lru, type LruOutcome } from '../../lib/sim/lru';
+
+  const root = document.getElementById('lru-sim')!;
+  const form = root.querySelector('form')!;
+  const input = root.querySelector<HTMLInputElement>('#lru-key')!;
+  const list = root.querySelector('[data-out="list"]')!;
+  const note = root.querySelector('[data-out="note"]')!;
+  let cache: Lru;
+
+  function draw(): void {
+    list.replaceChildren(
+      ...cache.order.map(([key], i, all) => {
+        const item = document.createElement('li');
+        item.textContent = key;
+        if (i === 0 || i === all.length - 1) {
+          const tag = document.createElement('small');
+          tag.textContent = i === 0 ? 'most recent' : 'next to go';
+          item.append(tag);
+        }
+        return item;
+      }),
+    );
+  }
+
+  function start(): void {
+    cache = new Lru(4);
+    for (const key of ['A', 'B', 'C', 'D']) cache.put(key, key);
+    draw();
+  }
+
+  function describe(outcome: LruOutcome): string {
+    switch (outcome.kind) {
+      case 'hit':
+        return `Hit. ${outcome.key} moves to the front.`;
+      case 'miss':
+        return `Miss. ${outcome.key} is not in the cache, and the order stays the same.`;
+      case 'updated':
+        return `${outcome.key} was already there. It gets the new value and moves to the front.`;
+      case 'inserted':
+        return outcome.evicted ? `${outcome.key} goes in at the front and ${outcome.evicted} is evicted.` : `${outcome.key} goes in at the front.`;
+    }
+  }
+
+  function act(action: string): void {
+    const key = input.value.trim();
+    if (!key) {
+      note.textContent = 'Type a key first.';
+      return;
+    }
+    note.textContent = describe(action === 'get' ? cache.get(key) : cache.put(key, key));
+    draw();
+  }
+
+  root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((button) => {
+    button.addEventListener('click', () => act(button.dataset.action!));
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    act('get');
+  });
+  form.addEventListener('reset', () => {
+    start();
+    note.textContent = 'Back to A, B, C and D.';
+  });
+  start();
+</script>
+
+<style is:global>
+  .lru-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    list-style: none;
+    min-height: 6rem;
+    padding: 0;
+  }
+
+  .lru-list li {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    min-width: 6.5rem;
+    height: 6rem;
+    margin: 0;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-md);
+    font-size: 1.5rem;
+    font-weight: 650;
+  }
+
+  .lru-list li:first-child {
+    border: 2px solid var(--accent-primary);
+  }
+
+  .lru-list small {
+    font-size: 0.9rem;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+</style>

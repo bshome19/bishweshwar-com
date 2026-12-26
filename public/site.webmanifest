@@ -1,21 +1,13 @@
 {
-  "name": "Bishweshwar Shome — Portfolio & Systems Engineering",
-  "short_name": "bishweshwar.com",
-  "description": "Senior Software Engineer specializing in Go, distributed systems, cloud infrastructure, and interactive systems design learning resources.",
+  "name": "Bishweshwar Shome",
+  "short_name": "Bishweshwar",
+  "description": "Projects, writing and system design lessons by Bishweshwar Shome.",
   "start_url": "/",
-  "display": "standalone",
-  "background_color": "#0a0c10",
-  "theme_color": "#38bdf8",
+  "display": "browser",
+  "background_color": "#f6f7fb",
+  "theme_color": "#3b3fb8",
   "icons": [
-    {
-      "src": "/apple-touch-icon.png",
-      "sizes": "180x180",
-      "type": "image/png"
-    },
-    {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    }
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
   ]
 }

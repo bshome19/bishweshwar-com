@@ -1,156 +1,91 @@
 ---
-import Header from '../components/Header.astro';
-import Footer from '../components/Footer.astro';
-import { SITE } from '../data/site';
 import '../styles/global.css';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import { SITE } from '../data/site';
+import { jsonForScript } from '../lib/content';
 
 interface Props {
   title?: string;
   description?: string;
-  image?: string;
   type?: 'website' | 'article';
-  canonical?: string;
+  published?: Date;
+  updated?: Date;
+  /** Extra JSON-LD objects for this page. */
+  schema?: object[];
+  noindex?: boolean;
 }
 
-const {
-  title = SITE.title,
-  description = SITE.description,
-  image = new URL('/og-image.png', SITE.url).href,
-  type = 'website',
-  canonical = new URL(Astro.url.pathname, SITE.url).href,
-} = Astro.props;
+const { title, description = SITE.description, type = 'website', published, updated, schema = [], noindex } = Astro.props;
+const fullTitle = title ? `${title} | ${SITE.name}` : SITE.title;
+const canonical = new URL(Astro.url.pathname, SITE.url).href;
+const image = `${SITE.url}/og-image.png`;
 
-const personSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'Person',
-  '@id': `${SITE.url}/#person`,
-  name: SITE.name,
-  givenName: 'Bishweshwar',
-  familyName: 'Shome',
-  alternateName: [
-    'Bishweshwar',
-    'Bishweshar',
-    'Bishweshwar Shome',
-    'Bishweshar Shome',
-    'bshome19',
-  ],
-  url: SITE.url,
-  image: 'https://avatars.githubusercontent.com/u/57310666?v=4',
-  jobTitle: 'Senior Software Engineer',
-  description: SITE.description,
-  sameAs: [
-    SITE.social.github,
-    SITE.social.linkedin,
-    SITE.social.medium,
-  ],
-  alumniOf: {
-    '@type': 'EducationalOrganization',
-    name: 'Visva-Bharati University',
-  },
-  knowsAbout: [
-    'Go',
-    'Golang',
-    'Distributed Systems',
-    'Microservices',
-    'Python',
-    'Rust',
-    'Quantum Computing',
-    'gRPC',
-    'Redis',
-    'Docker',
-    'Terraform',
-    'AWS',
-    'Cloud Networking',
-  ],
-  email: `mailto:${SITE.email}`,
-  address: {
-    '@type': 'PostalAddress',
-    addressLocality: 'Bengaluru',
-    addressCountry: 'IN',
-  },
-};
-
-const websiteSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'WebSite',
-  '@id': `${SITE.url}/#website`,
-  name: `${SITE.name} — Portfolio & Engineering Blog`,
-  url: SITE.url,
-  description: SITE.description,
-  publisher: {
+const siteSchema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
     '@id': `${SITE.url}/#person`,
+    name: SITE.name,
+    url: `${SITE.url}/`,
+    jobTitle: 'Senior Software Engineer',
+    description: SITE.description,
+    email: `mailto:${SITE.email}`,
+    sameAs: Object.values(SITE.social),
+    alumniOf: { '@type': 'CollegeOrUniversity', name: 'Visva-Bharati University' },
+    knowsAbout: ['Go', 'Python', 'Distributed systems', 'Rate limiting', 'Cloud networking', 'Redis'],
+    address: { '@type': 'PostalAddress', addressLocality: 'Bengaluru', addressCountry: 'IN' },
   },
-  author: {
-    '@id': `${SITE.url}/#person`,
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    '@id': `${SITE.url}/#website`,
+    name: SITE.name,
+    url: `${SITE.url}/`,
+    author: { '@id': `${SITE.url}/#person` },
   },
-};
+];
 ---
 
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{title}</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline src="/theme-init.js"></script>
+    <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <meta name="author" content="Bishweshwar Shome" />
-    <meta name="copyright" content="© 2026 Bishweshwar Shome. All rights reserved." />
-    <meta
-      name="keywords"
-      content="Bishweshwar Shome, bshome19, Senior Software Engineer, Golang Developer, Go Developer, Distributed Systems, Microservices, System Design, Backend Architecture, Bengaluru"
-    />
-    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-    <link rel="canonical" href={canonical} />
+    <meta name="author" content={SITE.name} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
 
-    <!-- Open Graph -->
-    <meta property="og:title" content={title} />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:title" content={title ?? SITE.title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
     <meta property="og:type" content={type} />
+    <meta property="og:url" content={canonical} />
     <meta property="og:image" content={image} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:type" content="image/png" />
-    <meta property="og:site_name" content={SITE.name} />
-
-    <!-- Twitter Card -->
+    <meta property="og:image:alt" content="Bishweshwar Shome, senior software engineer" />
+    {published && <meta property="article:published_time" content={published.toISOString()} />}
+    {updated && <meta property="article:modified_time" content={updated.toISOString()} />}
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
-    <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={image} />
 
-    <!-- Favicon & Manifest -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#0a0c10" />
-    <link rel="alternate" type="application/rss+xml" title={`${SITE.name} RSS Feed`} href="/rss.xml" />
-    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
-    <link rel="sitemap" type="application/xml" title="Sitemap Index" href="/sitemap-index.xml" />
-
-    <!-- Schema.org JSON-LD -->
-    <script type="application/ld+json" set:html={JSON.stringify(personSchema)} />
-    <script type="application/ld+json" set:html={JSON.stringify(websiteSchema)} />
-
-    <!-- Theme initialization to prevent FOUC (external same-origin script for strict CSP) -->
-    <script is:inline src="/theme-init.js"></script>
+    <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#15172e" media="(prefers-color-scheme: dark)" />
+    <link rel="alternate" type="application/rss+xml" title={`${SITE.name}: blog`} href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <script is:inline type="application/ld+json" set:html={jsonForScript([...siteSchema, ...schema])} />
   </head>
   <body>
-    <a href="#main-content" class="skip-link">Skip to main content</a>
-    <Header activePath={Astro.url.pathname} />
-
-    <main id="main-content" class="main-content">
+    <a href="#main" class="skip-link">Skip to content</a>
+    <Header />
+    <main id="main" tabindex="-1">
       <slot />
     </main>
-
     <Footer />
   </body>
 </html>
-
-<style>
-  .main-content {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-  }
-</style>

@@ -1,0 +1,79 @@
+---
+import { JOBS } from '../data/resume';
+
+interface Props {
+  level?: 2 | 3;
+}
+
+const Heading = Astro.props.level === 2 ? 'h2' : 'h3';
+---
+
+<ol class="jobs">
+  {
+    JOBS.map((job) => (
+      <li>
+        <p class="dates">
+          {job.start} – {job.end}
+        </p>
+        <div>
+          <Heading>
+            {job.role}, {job.company}
+          </Heading>
+          {job.via && <p class="muted">Through {job.via}</p>}
+          <ul>
+            {job.highlights.map((text) => (
+              <li>{text}</li>
+            ))}
+          </ul>
+        </div>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .jobs {
+    list-style: none;
+  }
+
+  .jobs > li {
+    display: grid;
+    gap: 0.2rem 2.5rem;
+    padding-block: 1.4rem;
+    border-top: 1px solid var(--border-subtle);
+    break-inside: avoid;
+  }
+
+  .dates {
+    color: var(--text-muted);
+  }
+
+  .jobs :is(h2, h3) {
+    font-size: 1.2rem;
+    font-stretch: 100%;
+  }
+
+  ul {
+    margin-top: 0.6rem;
+    padding-left: 1.2rem;
+    max-width: 44rem;
+    color: var(--text-secondary);
+  }
+
+  ul li + li {
+    margin-top: 0.35rem;
+  }
+
+  @media (min-width: 46rem), print {
+    .jobs > li {
+      grid-template-columns: 12rem minmax(0, 1fr);
+    }
+  }
+
+  @media print {
+    .jobs > li {
+      padding-block: 0.5rem;
+      grid-template-columns: 9rem minmax(0, 1fr);
+    }
+  }
+</style>

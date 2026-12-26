@@ -1,0 +1,33 @@
+---
+import '../../styles/sim.css';
+import { SIMULATORS, type SimulatorId } from '../../data/simulators';
+
+interface Props {
+  sim: SimulatorId;
+  /** Heading level, so that the page outline stays in order. */
+  level?: 2 | 3;
+}
+
+const { sim, level = 2 } = Astro.props;
+const { title, anchor } = SIMULATORS[sim];
+const Heading = level === 2 ? 'h2' : 'h3';
+const hasControls = Astro.slots.has('controls');
+---
+
+<section class="sim" id={anchor} aria-labelledby={`${anchor}-title`}>
+  <Heading id={`${anchor}-title`} class="sim-title">{title}</Heading>
+  <p class="sim-intro"><slot name="intro" /></p>
+  <div class:list={['sim-body', { split: hasControls }]}>
+    {
+      hasControls && (
+        <form class="sim-controls" autocomplete="off">
+          <slot name="controls" />
+          <button type="reset" class="btn">
+            Reset
+          </button>
+        </form>
+      )
+    }
+    <div class="sim-results"><slot /></div>
+  </div>
+</section>

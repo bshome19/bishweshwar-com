@@ -1,20 +1,15 @@
 ---
 id: databases-sharding-consistent-hashing
-title: "When One Database Isn't Enough"
+title: "When one database is not enough"
+description: "Replication, replication lag, sharding and consistent hashing, and the queries that become harder afterwards."
 track: databases
-module: distributed-storage
 level: intermediate
-duration: 22
 prerequisites: [databases-indexes-btrees-lsm]
 concepts: [sharding, replication, consistent-hashing, replication-lag, cross-shard-joins, hotspot]
-tags: [intermediate, databases, sharding, replication, scaling]
-interactive:
-  type: consistent-hashing
-  enabled: true
+tags: [databases, sharding, replication, scaling]
+simulator: consistent-hashing
 order: 2
 ---
-
-# When One Database Isn't Enough
 
 There comes a moment in every growing system's life where someone says: "the database can't keep up."
 
@@ -30,13 +25,11 @@ But vertical scaling has limits. There's a biggest machine you can buy. It costs
 
 Eventually, you need multiple machines. And the moment you have multiple machines storing the same data, you've entered a fundamentally different world.
 
----
-
 ## Replication: The Same Data on Multiple Machines
 
 The first approach to scaling a database is **replication** — making copies of your data on other machines.
 
-The simplest model is **leader-follower replication** (also called primary-replica or master-slave):
+The simplest model is **leader-follower replication** (also called primary-replica):
 
 ```
 Write: Client → Leader → (replicates to) → Follower 1
@@ -54,8 +47,6 @@ This is how most production databases work at moderate scale. It solves:
 - **Geographic latency**: Put followers in different regions close to users
 
 But replication introduces a new category of problems that didn't exist before: **replication lag**.
-
----
 
 ## The Replication Lag Problem
 
@@ -82,8 +73,6 @@ But in a complex distributed system, this is harder than it sounds. Your write w
 
 This is the beginning of the rabbit hole. Consistency problems in distributed systems are genuinely hard — they're not bugs to be fixed, they're trade-offs to be managed.
 
----
-
 ## Sharding: Splitting the Data Itself
 
 Replication helps with reads and availability. But it doesn't solve the core problem if your bottleneck is **writes** — every write still has to go to the leader, and the leader can only handle so many writes per second.
@@ -108,8 +97,6 @@ Now each write goes to the specific shard that owns that data. Write throughput 
 
 But now you have a new problem: **how do you know which shard a given piece of data lives on?**
 
----
-
 ## Sharding Strategies
 
 **Range-based sharding**: Assign ranges of keys to shards.
@@ -123,11 +110,9 @@ Simple, and range queries are efficient (all users in a range are on one shard).
 **Hash-based sharding**: Hash the key and assign to a shard based on the hash value.
 - Shard for user_id = hash(user_id) % num_shards
 
-The hash function distributes keys randomly and uniformly. No hotspots. But range queries are now painful — users with consecutive IDs are scattered across all shards.
+The hash function spreads keys evenly. A single very popular key can still overload its shard, but ranges of similar keys no longer do. The price: range queries are now painful — users with consecutive IDs are scattered across all shards.
 
 And there's a bigger problem.
-
----
 
 ## The Rehashing Disaster
 
@@ -137,11 +122,9 @@ You need to add a 5th shard because you're running out of capacity.
 
 Now `shard = hash(user_id) % 5`.
 
-Every existing user's shard assignment changes. The user who was on Shard 2 is now on Shard 4. The user who was on Shard 1 is now on Shard 0. Almost *all* data needs to move to different machines. This is catastrophic for a live system — you'd need to take it offline to migrate everything.
+About 80% of all users now belong to a different shard, and their data has to move. On a live system that means days of copying while reads and writes continue.
 
 **This is the fundamental problem with simple modular hashing for sharding.**
-
----
 
 ## Consistent Hashing: The Elegant Solution
 
@@ -166,7 +149,7 @@ Imagine the output space of your hash function (say, 0 to 2³²-1) arranged as a
 
 Now, what happens when you add a new shard (Shard E) at some position on the ring?
 
-Only the keys between Shard E and its predecessor shard need to move to Shard E. All other keys stay exactly where they are. Adding a shard means moving roughly `1/n` of the data (where n is the number of shards), not all of it.
+Only the keys between Shard E and its predecessor shard need to move to Shard E. All other keys stay exactly where they are. Going from 4 shards to 5 moves about a fifth of the data instead of four fifths.
 
 ### Virtual Nodes
 
@@ -175,8 +158,6 @@ In practice, placing each shard at one position on the ring creates uneven distr
 The fix is **virtual nodes**: each physical shard is represented by many positions on the ring (maybe 150 virtual nodes per shard). This smooths out the distribution and makes it much more even.
 
 Virtual nodes also make adding machines elegant: a new physical shard takes over virtual nodes from many existing shards, spreading the data migration load evenly.
-
----
 
 ## The Cost of Sharding: Cross-Shard Queries
 
@@ -190,11 +171,9 @@ That's a query that spans all users. Different users are on different shards. Yo
 
 Or consider joins. Your `users` table is sharded by `user_id`. Your `orders` table is also sharded by `user_id` (so a user's orders are on the same shard as their profile). But then product catalog data is sharded by `product_id`. A query for "show user 42's order history with product details" now spans two different sharding schemes — the user's shard and potentially many product shards.
 
-**Cross-shard joins are either impossible or require full scatter-gather operations** (query every shard, merge results). Many sharded databases simply don't support them.
+**Cross-shard joins are expensive.** The database has to ask several shards and merge the results, and some sharded databases don't support that at all. A common way out is to copy small tables, such as the product catalog, to every shard.
 
 This is why sharding fundamentally changes how you query your data. You must design your sharding key around your most frequent access patterns, accepting that other access patterns become painful.
-
----
 
 ## Hotspots: When Sharding Isn't Even
 
@@ -209,15 +188,13 @@ Solutions:
 
 The last solution — caching — is how most systems handle celebrity-scale hotspots in practice. You can't always avoid a hotspot by clever sharding, but you can add a caching layer that absorbs the read load.
 
----
-
 ## Picking a Sharding Key: The Most Important Decision
 
 The sharding key (the field you hash to determine which shard a record goes to) is the most consequential design decision in a sharded system. Choose poorly and you're stuck — re-sharding a live system is extraordinarily painful.
 
 Good sharding key properties:
 - **High cardinality**: Many possible values, so data distributes evenly (don't shard by boolean fields)
-- **Low correlation with access patterns**: Random-looking (IDs work better than timestamps if all users write data at the same time)
+- **Spreads the load**: Current traffic should land on many shards (IDs work better than timestamps, because everyone writes to "now")
 - **Aligned with query patterns**: Your most frequent queries should usually touch one shard
 
 Common choices:
@@ -225,8 +202,6 @@ Common choices:
 - **Tenant ID**: Great for multi-tenant SaaS where each customer's data is isolated
 - **Geographic region**: Great when you have legal data residency requirements or want to serve users from nearby shards
 - **Time-based**: Good for time-series data where you mostly query recent data (but beware: all writes for the current time period go to one shard — another hotspot)
-
----
 
 ## The Honest Summary
 
@@ -244,5 +219,3 @@ Replication and sharding are the two fundamental tools for scaling databases bey
 - ...but: no cross-shard joins, hotspot potential, resharding pain, operational complexity
 
 Most large-scale systems use both: sharding for write scale and data volume, replication within each shard for availability and read scale.
-
-In the next lesson, we'll go even deeper on what "consistency" actually means — why it's not binary, why the famous CAP theorem is commonly misunderstood, and what the actual trade-off space looks like when you're choosing between strong and eventual consistency.

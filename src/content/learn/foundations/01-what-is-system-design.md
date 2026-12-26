@@ -1,34 +1,21 @@
 ---
 id: foundations-what-is-system-design
-title: "What Is System Design, Really?"
+title: "What system design is"
+description: "The physical limits that software runs into, why every design is a trade-off, and the questions to ask before drawing a box."
 track: foundations
-module: mental-model
 level: beginner
-duration: 18
 prerequisites: []
 concepts: [system-design, constraints, trade-offs, mental-models, physical-limits]
-tags: [beginner, foundations, architecture, first-principles]
-interactive:
-  type: architecture-tradeoff
-  enabled: true
+tags: [foundations, architecture, first-principles]
+simulator: tradeoffs
 order: 1
 ---
 
-# What Is System Design, Really?
+In 2012, Facebook agreed to buy Instagram for \$1 billion. Instagram had **13 employees** and about **30 million users**. It ran on ordinary, well-known parts: Python, PostgreSQL, Redis and rented servers.
 
-Let me start with a story.
-
-In 2012, Instagram was acquired by Facebook for $1 billion. At the time, Instagram had **13 employees**. They were serving **30 million users** with a tiny team, on infrastructure they'd built themselves.
-
-Around the same time, a startup with 50 engineers and a similar product launched. Within months of any real traffic, their system was on fire. Outages every day. Performance disasters. Pages that took 20 seconds to load.
-
-What was different? Instagram wasn't using magic technology. They weren't using a different programming language. They weren't smarter people.
-
-The difference was that Instagram's engineers had thought carefully about **constraints** — the real, physical limits of what computers and networks can do — and designed their system to live comfortably inside those limits. The other startup treated their software like it existed in an infinitely fast, infinitely reliable world. It didn't.
+A team that small cannot fight its own system every day. It has to pick simple parts and stay inside their **constraints**, the real limits of what computers and networks can do. Software that assumes an infinitely fast and reliable world works in a demo and falls over under traffic.
 
 That's what system design is. It's the practice of building software that respects the laws of physics.
-
----
 
 ## The Physical Reality Your Code Lives Inside
 
@@ -47,7 +34,7 @@ Consider these numbers. Take a moment to really sit with them:
 | Network packet: across a continent | ~30-150 milliseconds |
 | Network packet: around the world | ~200-400 milliseconds |
 
-That's not a difference in *kind* — it's a difference of **100,000x** between your CPU cache and your disk. A billion times between your CPU and an overseas network request.
+A hard disk seek takes **10 million times** as long as a read from the L1 cache. A round trip to another continent takes about 200 million times as long.
 
 Now think about what a "simple" database query actually does:
 
@@ -59,8 +46,6 @@ Now think about what a "simple" database query actually does:
 You can write the most beautiful, algorithmically perfect code in the world. But if it's making five database round-trips where one would do, or reading a full million-row table when an index would narrow it to ten rows — the physics wins. Your code is slow.
 
 > **Key insight**: System design is, at its core, the art of arranging software and data so that most operations stay in the "fast" part of this table, and the expensive operations happen as rarely as possible.
-
----
 
 ## What "Designing a System" Actually Means
 
@@ -82,8 +67,6 @@ Every system has to choose. Low latency or high throughput? Strong consistency o
 
 These aren't abstract concerns. They're the specific decisions that separate a system that hums along reliably from one that pages engineers at 3am.
 
----
-
 ## The Trade-Off Trap
 
 Here's the uncomfortable truth that takes engineers years to really internalize:
@@ -100,8 +83,6 @@ Every architectural decision buys you something and costs you something else. Th
 
 This isn't a reason to be paralyzed. It's a reason to be **deliberate**. To write down what you're optimizing for, explicitly, before you start designing. To make trade-offs consciously instead of accidentally.
 
----
-
 ## A Mental Model That Actually Works
 
 Here's a way of thinking about any system that I've found genuinely useful:
@@ -116,11 +97,9 @@ Every performance problem is a bottleneck. Your job as a system designer is to:
 2. **Decide** whether to eliminate it (make that resource faster/bigger) or move it (shift load somewhere else)
 3. **Understand** what new bottleneck your change will create
 
-When Instagram was scaling, their main bottleneck was the database. A single database server could only handle so many queries. Their solution wasn't "buy a bigger database" — it was to put a caching layer in front of it (Redis), so most read requests never touched the database at all. They moved the work to a faster resource.
+Take a typical web application. Its first bottleneck is often the database, because one server can only answer so many queries. A common fix is not a bigger database but a cache in front of it, so that most reads never reach the database. That moves the work to a faster resource.
 
 But that created a new question: what happens when the cache is empty? When data is missing from cache and everyone goes to the database at once? (This is called a "thundering herd" — you'll learn about it in the Caching track.) Moving bottlenecks is the central game of scaling.
-
----
 
 ## Before You Design Anything: The Questions You Must Answer
 
@@ -140,11 +119,9 @@ This is the most important and most neglected question. Every system has compone
 
 You might notice that none of these questions mention specific technologies. Databases, message queues, caches, microservices — those are all *answers* to questions. You need the questions first.
 
----
-
 ## The URL Shortener: A Concrete Starting Point
 
-Let's make this concrete with an example you'll see throughout this platform: a URL shortening service (like bit.ly).
+Let's make this concrete with an example you'll see throughout this site: a URL shortening service (like bit.ly).
 
 **What it does**: Takes a long URL, returns a short 7-character code. When someone visits the short URL, it redirects them to the original.
 
@@ -175,11 +152,9 @@ You'd discover problems as you went: how do you generate unique 7-character IDs 
 
 This is system design as it actually works — not a pattern you apply, but a series of problems you discover by asking the right questions.
 
----
+## What these lessons are for
 
-## What This Platform Is For
-
-Every track in this platform is about building *genuine understanding*, not memorizing patterns.
+Every track in this site is about building *genuine understanding*, not memorizing patterns.
 
 Understanding why indexes exist (not just what they are). Understanding why distributed consensus is hard (not just what Raft is). Understanding why caching invalidation is famously difficult (not just the LRU algorithm).
 
@@ -187,4 +162,4 @@ The goal is that after going through these lessons, you should be able to look a
 
 That's the skill. Not "name five database sharding strategies." But *understanding*, deeply enough that you could derive those strategies yourself from first principles.
 
-Use the simulator above to try building the URL shortener — make choices and watch what constraints you run into. Then continue to **How Computers Work**, where we'll build the foundation that makes everything else click.
+Below are some common design decisions. Pick an option for each and see what it costs. The next lesson looks at the two numbers that come up in almost every one of them: latency and throughput.

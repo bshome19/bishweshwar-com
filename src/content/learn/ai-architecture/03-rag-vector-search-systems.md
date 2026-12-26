@@ -1,24 +1,18 @@
 ---
 id: ai-architecture-rag
-title: "How RAG Systems Work: Retrieval-Augmented Generation"
+title: "How retrieval-augmented generation works"
+description: "Embeddings, chunking and hybrid search, and why the quality of retrieval decides the quality of the answer."
 track: ai-architecture
-module: rag-systems
 level: advanced
-duration: 22
 prerequisites: [ai-architecture-distributed-systems]
 concepts: [rag, embeddings, vector-search, chunking, retrieval, semantic-similarity, indexing]
-tags: [advanced, ai-architecture, rag, embeddings, vector-search, retrieval]
-interactive:
-  type: rag-pipeline
-  enabled: true
+tags: [ai-architecture, rag, embeddings, vector-search, retrieval]
 order: 3
 ---
 
-# How RAG Systems Work: Retrieval-Augmented Generation
-
 LLMs have a knowledge cutoff date. They don't know about your company's internal documents, your product catalog, or anything that happened after their training. And even for knowledge they were trained on, they might hallucinate — confidently stating something incorrect.
 
-**RAG (Retrieval-Augmented Generation)** solves both problems: before the LLM generates a response, a retrieval system finds relevant documents and includes them in the prompt. The LLM generates its response based on the retrieved context, not just its training data.
+**RAG (Retrieval-Augmented Generation)** helps with both problems: before the LLM generates a response, a retrieval system finds relevant documents and includes them in the prompt. The LLM generates its response based on the retrieved context, not just its training data.
 
 ```
 User: "What's our refund policy for enterprise customers?"
@@ -28,9 +22,7 @@ Step 2 - Augment: Add the document to the LLM prompt as context
 Step 3 - Generate: LLM answers based on the actual policy document
 ```
 
-The response is grounded in real, retrievable documents — not hallucinated from training data.
-
----
+The answer can now quote a document that the user can check. The model can still misread it, so show the sources.
 
 ## How Embeddings Work
 
@@ -44,11 +36,9 @@ An embedding model (like OpenAI's text-embedding-3-small) converts a chunk of te
 "weather forecast for tomorrow"    → [-0.87, 0.42, -0.19, ...]  ← very different
 ```
 
-**Cosine similarity** measures the angle between two vectors. Similar texts have cosine similarity close to 1.0. Unrelated texts have similarity close to 0.0.
+**Cosine similarity** measures the angle between two vectors. Similar texts score higher than unrelated ones. The range depends on the model, and some give even unrelated texts 0.7, so compare scores with each other and not with a fixed limit.
 
 This is fundamentally different from keyword search. A keyword search for "refund" wouldn't find a document that says "return and exchange policy" — different words, same meaning. Embedding-based search would find it because the vectors are similar.
-
----
 
 ## The RAG Pipeline
 
@@ -96,8 +86,6 @@ Answer:"""
     return llm.generate(prompt)
 ```
 
----
-
 ## Chunking: The Most Underrated Design Decision
 
 How you split documents into chunks dramatically affects retrieval quality.
@@ -110,13 +98,13 @@ How you split documents into chunks dramatically affects retrieval quality.
 
 **Hierarchical chunks**: Create chunks at multiple granularities — paragraphs within sections within documents. Search at the paragraph level but include the section context for the LLM.
 
-In practice, semantic chunking with overlap produces the best results for most use cases.
-
----
+Splitting at headings and paragraphs is a good start. Then collect 50 real questions with the passages that answer them, and measure how often each method finds the right one.
 
 ## When RAG Falls Short
 
-RAG is powerful but not a silver bullet:
+RAG has limits:
+
+**Permissions**: The index holds documents that not everyone may read. Filter by the user's permissions during the search. Asking the model to keep secrets doesn't work.
 
 **Multi-hop reasoning**: "What products did our top 3 customers by revenue purchase last quarter?" requires retrieving customer revenue data, identifying the top 3, then retrieving their purchase history. A single retrieval step won't capture this — you need iterative retrieval or a structured query pipeline.
 
@@ -125,8 +113,6 @@ RAG is powerful but not a silver bullet:
 **Freshness**: The vector index reflects the documents at the time of ingestion. If a document is updated, the index must be re-ingested. Set up an incremental ingestion pipeline that detects and re-processes changed documents.
 
 **Retrieval quality**: If the retrieval step returns irrelevant chunks, the LLM generates a response based on irrelevant context — which might look correct but isn't. Monitoring retrieval relevance is critical.
-
----
 
 ## Hybrid Search: The Best of Both Worlds
 

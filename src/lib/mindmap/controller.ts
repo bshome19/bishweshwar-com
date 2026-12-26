@@ -171,10 +171,34 @@ export function initInterviewMindMap(): void {
   let zoom = 0.85;
   let lastLayoutNodes: LayoutNode[] = [];
 
+  /** While a panel is open, keeps keyboard and screen reader focus out of the page behind it. */
+  const setPageInert = (inert: boolean): void => {
+    document
+      .querySelectorAll<HTMLElement>('.site-header, .site-footer, .mm-top-bar, .mm-filter-bar, .mm-workspace')
+      .forEach((el) => {
+        el.inert = inert;
+      });
+  };
+
+  /** Replaces a group of buttons and gives focus back to the one that had it. */
+  const redraw = (container: HTMLElement, content: DocumentFragment): void => {
+    const focused = container.contains(document.activeElement)
+      ? (document.activeElement as HTMLElement).dataset.key
+      : undefined;
+    container.replaceChildren(content);
+    if (!focused) return;
+    [...container.querySelectorAll<HTMLElement>('[data-key]')]
+      .find((el) => el.dataset.key === focused)
+      ?.focus({ preventScroll: true });
+  };
+
   const updateMasteryUI = (): void => {
     const done = masteredSet.size;
     const pct = totalConcepts > 0 ? Math.round((done / totalConcepts) * 100) : 0;
     masteredCountEl.textContent = String(done);
+    root.querySelectorAll<HTMLElement>('.mm-outline [data-concept]').forEach((link) => {
+      link.classList.toggle('is-known', masteredSet.has(link.dataset.concept!));
+    });
     progressFillEl.style.width = `${pct}%`;
   };
 
@@ -221,7 +245,8 @@ export function initInterviewMindMap(): void {
     badge.append(badgeDot, document.createTextNode(concept.pillarTitle));
     fragment.appendChild(badge);
 
-    const title = document.createElement('h3');
+    const title = document.createElement('h2');
+    title.id = 'mm-concept-title';
     title.className = 'mm-concept-title';
     title.textContent = concept.title;
     fragment.appendChild(title);
@@ -230,7 +255,7 @@ export function initInterviewMindMap(): void {
     questionCard.className = 'mm-section-card mm-question-card';
     const questionLabel = document.createElement('div');
     questionLabel.className = 'mm-section-label mm-label-amber';
-    questionLabel.textContent = 'Interview Self-Test Question';
+    questionLabel.textContent = 'Question';
     const questionText = document.createElement('p');
     questionText.className = 'mm-section-text';
     appendFormattedCodeText(questionText, concept.question);
@@ -240,22 +265,30 @@ export function initInterviewMindMap(): void {
       const revealBtn = document.createElement('button');
       revealBtn.type = 'button';
       revealBtn.className = 'mm-reveal-btn';
-      revealBtn.textContent = 'Reveal Answer';
+      revealBtn.textContent = 'Show answer';
       revealBtn.addEventListener('click', () => {
         answerRevealed = true;
         renderDrawerContent();
+        drawerBodyEl.querySelector<HTMLElement>('.mm-label-primary')?.focus();
       });
       questionCard.appendChild(revealBtn);
     }
     fragment.appendChild(questionCard);
 
+    // Leave the answer out of the page entirely, so that screen readers don't give it away
+    if (isHidden) {
+      drawerBodyEl.replaceChildren(fragment);
+      return;
+    }
+
     const coreCard = document.createElement('div');
     coreCard.className = 'mm-section-card';
     const coreLabel = document.createElement('div');
     coreLabel.className = 'mm-section-label mm-label-primary';
-    coreLabel.textContent = 'Core Explanation';
+    coreLabel.textContent = 'Answer';
+    coreLabel.tabIndex = -1;
     const pointsList = document.createElement('ul');
-    pointsList.className = isHidden ? 'mm-points-list mm-blurred' : 'mm-points-list';
+    pointsList.className = 'mm-points-list';
     for (const pt of concept.points) {
       const li = document.createElement('li');
       appendFormattedCodeText(li, pt);
@@ -268,9 +301,9 @@ export function initInterviewMindMap(): void {
     trapCard.className = 'mm-section-card mm-trap-card';
     const trapLabel = document.createElement('div');
     trapLabel.className = 'mm-section-label mm-label-rose';
-    trapLabel.textContent = 'Production Trap / Trade-Off';
+    trapLabel.textContent = 'Common mistake';
     const trapText = document.createElement('p');
-    trapText.className = isHidden ? 'mm-section-text mm-blurred' : 'mm-section-text';
+    trapText.className = 'mm-section-text';
     appendFormattedCodeText(trapText, concept.trap);
     trapCard.append(trapLabel, trapText);
     fragment.appendChild(trapCard);
@@ -279,14 +312,15 @@ export function initInterviewMindMap(): void {
       const lessonLink = document.createElement('a');
       lessonLink.href = concept.lessonUrl;
       lessonLink.className = 'mm-lesson-link-btn';
-      lessonLink.textContent = 'Read Full Deep-Dive Lesson →';
+      lessonLink.textContent = 'Read the lesson';
       fragment.appendChild(lessonLink);
     }
 
     const masterBtn = document.createElement('button');
     masterBtn.type = 'button';
+    masterBtn.dataset.key = 'known';
     masterBtn.className = isMastered ? 'mm-master-btn is-mastered' : 'mm-master-btn';
-    masterBtn.textContent = isMastered ? '✓ Mastered — Click to Unmark' : 'Mark as Mastered';
+    masterBtn.textContent = isMastered ? 'Known. Click to undo' : 'I know this';
     masterBtn.addEventListener('click', () => {
       if (masteredSet.has(concept.id)) masteredSet.delete(concept.id);
       else masteredSet.add(concept.id);
@@ -296,7 +330,7 @@ export function initInterviewMindMap(): void {
     });
     fragment.appendChild(masterBtn);
 
-    drawerBodyEl.replaceChildren(fragment);
+    redraw(drawerBodyEl, fragment);
   };
 
   const openConceptDrawer = (conceptId: string): void => {
@@ -307,13 +341,22 @@ export function initInterviewMindMap(): void {
     renderDrawerContent();
     detailDrawerEl.classList.add('open');
     drawerBackdropEl.classList.add('open');
-    detailDrawerEl.setAttribute('aria-hidden', 'false');
+    detailDrawerEl.inert = false;
+    setPageInert(true);
+    closeDrawerBtn.focus({ preventScroll: true });
   };
 
   const closeConceptDrawer = (): void => {
+    if (detailDrawerEl.inert) return;
     detailDrawerEl.classList.remove('open');
     drawerBackdropEl.classList.remove('open');
-    detailDrawerEl.setAttribute('aria-hidden', 'true');
+    detailDrawerEl.inert = true;
+    setPageInert(false);
+    // Opening a concept redraws the map, so look its button up again
+    const opener = [...document.querySelectorAll<HTMLElement>('[data-concept]')].find(
+      (el) => el.dataset.concept === selectedNodeId && el.offsetParent !== null
+    );
+    opener?.focus({ preventScroll: true });
   };
 
   const renderMindMap = (): void => {
@@ -347,18 +390,19 @@ export function initInterviewMindMap(): void {
       btn.style.left = `${item.x}px`;
       btn.style.top = `${item.y}px`;
       btn.style.width = `${item.w}px`;
+      btn.dataset.key = item.type === 'hub' ? 'hub' : item.type === 'pillar' ? item.pillar.id : item.leaf.id;
 
       if (item.type === 'hub') {
         btn.className = 'mm-node mm-node-hub';
-        btn.setAttribute('aria-label', 'Backend and Cloud Systems Mastery — Click to fit view');
+        btn.setAttribute('aria-label', 'Fit the whole map on screen');
 
         const titleEl = document.createElement('span');
         titleEl.className = 'mm-node-hub-title';
-        titleEl.textContent = 'Backend & Cloud Systems Mastery';
+        titleEl.textContent = 'Backend and cloud';
 
         const subEl = document.createElement('span');
         subEl.className = 'mm-node-hub-sub';
-        subEl.textContent = `${pillars.length} Pillars • ${totalConcepts} Core Concepts`;
+        subEl.textContent = `${totalConcepts} concepts`;
 
         btn.append(titleEl, subEl);
         btn.addEventListener('click', (e) => {
@@ -381,7 +425,7 @@ export function initInterviewMindMap(): void {
 
         const metaEl = document.createElement('span');
         metaEl.className = 'mm-node-pillar-meta';
-        metaEl.textContent = `${doneCount} / ${p.nodes.length} mastered`;
+        metaEl.textContent = `${doneCount} of ${p.nodes.length} known`;
 
         info.append(titleEl, metaEl);
 
@@ -398,6 +442,7 @@ export function initInterviewMindMap(): void {
       } else {
         const leaf = item.leaf;
         btn.className = 'mm-node mm-node-leaf';
+        btn.dataset.concept = leaf.id;
         btn.style.setProperty('--pillar-color', leaf.color);
         if (selectedNodeId === leaf.id) btn.classList.add('selected');
         if (masteredSet.has(leaf.id)) btn.classList.add('mastered');
@@ -413,7 +458,8 @@ export function initInterviewMindMap(): void {
         if (masteredSet.has(leaf.id)) {
           const check = document.createElement('span');
           check.className = 'mm-check-badge';
-          check.title = 'Mastered';
+          check.setAttribute('role', 'img');
+          check.setAttribute('aria-label', 'Known');
           check.textContent = '✓';
           btn.appendChild(check);
         } else {
@@ -431,14 +477,14 @@ export function initInterviewMindMap(): void {
       nodesFragment.appendChild(btn);
     }
 
-    nodesLayerEl.replaceChildren(nodesFragment);
+    redraw(nodesLayerEl, nodesFragment);
     applyTransform();
     updateMasteryUI();
   };
 
   const renderPillarPills = (): void => {
     const items: Array<{ id: 'all' | MindMapPillarId; label: string; color: string }> = [
-      { id: 'all', label: `All Pillars (${totalConcepts})`, color: 'var(--text-secondary)' },
+      { id: 'all', label: 'All topics', color: 'var(--text-secondary)' },
       ...pillars.map((p) => ({ id: p.id, label: p.short, color: p.color })),
     ];
 
@@ -448,6 +494,7 @@ export function initInterviewMindMap(): void {
       btn.type = 'button';
       btn.className = activeFilter === item.id ? 'mm-pillar-pill active' : 'mm-pillar-pill';
       btn.setAttribute('aria-pressed', activeFilter === item.id ? 'true' : 'false');
+      btn.dataset.key = item.id;
 
       const dot = document.createElement('span');
       dot.className = 'mm-pillar-dot';
@@ -469,7 +516,7 @@ export function initInterviewMindMap(): void {
       });
       fragment.appendChild(btn);
     }
-    pillarPillsEl.replaceChildren(fragment);
+    redraw(pillarPillsEl, fragment);
   };
 
   const handleSearch = (query: string): void => {
@@ -510,7 +557,6 @@ export function initInterviewMindMap(): void {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'mm-search-item';
-        btn.setAttribute('role', 'option');
 
         const titleSpan = document.createElement('span');
         titleSpan.className = 'mm-search-item-title';
@@ -537,7 +583,7 @@ export function initInterviewMindMap(): void {
     } else {
       const empty = document.createElement('div');
       empty.className = 'mm-search-empty';
-      empty.textContent = 'No matching concepts found.';
+      empty.textContent = 'Nothing matches. Try a shorter word.';
       fragment.appendChild(empty);
     }
 
@@ -556,7 +602,7 @@ export function initInterviewMindMap(): void {
     if (filtered.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'mm-glossary-empty';
-      empty.textContent = 'No matching abbreviations.';
+      empty.textContent = 'Nothing matches. Try a shorter word.';
       fragment.appendChild(empty);
     } else {
       for (const g of filtered) {
@@ -585,13 +631,15 @@ export function initInterviewMindMap(): void {
   const openGlossary = (): void => {
     renderGlossary(glossarySearchEl.value);
     glossaryModalEl.classList.add('open');
-    glossaryModalEl.setAttribute('aria-hidden', 'false');
-    setTimeout(() => glossarySearchEl.focus(), 50);
+    setPageInert(true);
+    glossarySearchEl.focus();
   };
 
   const closeGlossary = (): void => {
+    if (!glossaryModalEl.classList.contains('open')) return;
     glossaryModalEl.classList.remove('open');
-    glossaryModalEl.setAttribute('aria-hidden', 'true');
+    setPageInert(false);
+    glossaryBtn.focus();
   };
 
   // Inline 2-click Reset Progress (no browser confirm())
@@ -609,7 +657,7 @@ export function initInterviewMindMap(): void {
       if (selectedNodeId) renderDrawerContent();
     } else {
       resetProgressBtn.classList.add('confirming');
-      resetProgressBtn.textContent = 'Confirm?';
+      resetProgressBtn.textContent = 'Really reset?';
       if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
       resetConfirmTimer = setTimeout(() => {
         resetProgressBtn.classList.remove('confirming');
@@ -623,63 +671,35 @@ export function initInterviewMindMap(): void {
   let dragStartX = 0;
   let dragStartY = 0;
 
-  viewportEl.addEventListener('mousedown', (e) => {
+  viewportEl.addEventListener('pointerdown', (e) => {
     const target = e.target as HTMLElement | null;
-    if (target?.closest('.mm-node') || target?.closest('.mm-zoom-controls')) return;
+    if (!e.isPrimary || target?.closest('.mm-node, .mm-zoom-controls')) return;
     isDragging = true;
+    viewportEl.setPointerCapture(e.pointerId);
     viewportEl.classList.add('dragging');
     dragStartX = e.clientX - panX;
     dragStartY = e.clientY - panY;
   });
 
-  window.addEventListener('mousemove', (e) => {
+  viewportEl.addEventListener('pointermove', (e) => {
     if (!isDragging) return;
     panX = e.clientX - dragStartX;
     panY = e.clientY - dragStartY;
     applyTransform();
   });
 
-  window.addEventListener('mouseup', () => {
+  const stopDragging = (): void => {
     isDragging = false;
     viewportEl.classList.remove('dragging');
-  });
-
-  viewportEl.addEventListener(
-    'touchstart',
-    (e) => {
-      const target = e.target as HTMLElement | null;
-      if (
-        target?.closest('.mm-node') ||
-        target?.closest('.mm-zoom-controls') ||
-        e.touches.length !== 1
-      ) {
-        return;
-      }
-      isDragging = true;
-      dragStartX = e.touches[0].clientX - panX;
-      dragStartY = e.touches[0].clientY - panY;
-    },
-    { passive: true }
-  );
-
-  viewportEl.addEventListener(
-    'touchmove',
-    (e) => {
-      if (!isDragging || e.touches.length !== 1) return;
-      panX = e.touches[0].clientX - dragStartX;
-      panY = e.touches[0].clientY - dragStartY;
-      applyTransform();
-    },
-    { passive: true }
-  );
-
-  viewportEl.addEventListener('touchend', () => {
-    isDragging = false;
-  });
+  };
+  viewportEl.addEventListener('pointerup', stopDragging);
+  viewportEl.addEventListener('pointercancel', stopDragging);
 
   viewportEl.addEventListener(
     'wheel',
     (e) => {
+      // A plain scroll moves the page. A pinch on a trackpad arrives as ctrl + wheel.
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const rect = viewportEl.getBoundingClientRect();
       const mx = e.clientX - rect.left;
@@ -772,6 +792,14 @@ export function initInterviewMindMap(): void {
   });
 
   window.addEventListener('resize', fitToScreen);
+
+  // The outline replaces the map on small screens
+  root.querySelectorAll<HTMLAnchorElement>('.mm-outline [data-concept]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      openConceptDrawer(link.dataset.concept!);
+    });
+  });
 
   renderPillarPills();
   renderMindMap();

@@ -1,74 +1,72 @@
 ---
-title: "RateShield — High-Performance Distributed Rate Limiter"
-description: "An ultra-fast, zero-allocation Go rate limiter achieving sub-40ns execution time using a 64-shard in-memory engine, atomic Redis Lua scripting, and multi-tier failover."
+title: "RateShield"
+description: "Rate limiting for Go services that keeps working when Redis goes down."
 status: "active"
-technologies: ["Go", "Redis", "Lua", "FNV-1a Hashing", "net/http", "Gin", "Fiber", "Echo", "Chi"]
+category: "Distributed systems"
+technologies: ["Go", "Redis", "Lua"]
 github: "https://github.com/bshome19/rateshield"
+docs: "https://pkg.go.dev/github.com/bshome19/rateshield"
 featured: true
-category: "Distributed Systems"
-metrics: [
-  "Sub-40ns execution time (~33ns Fixed Window / SWC multi-key)",
-  "0 B/op allocations on hot path",
-  "64-shard FNV-1a mutex engine",
-  "Atomic single-RTT Redis Lua scripts",
-  "Multi-tier resilient fallback"
-]
+facts:
+  - "Four algorithms: token bucket, fixed window, sliding window counter and sliding window log."
+  - "Middleware for net/http, Gin, Fiber, Echo and Chi."
+  - "A core module with no dependencies. Redis and each framework are separate modules."
+  - "Still before v1.0, so the API can change."
 order: 1
 ---
 
-## Overview
+## The problem
 
-**RateShield** is an open-source, production-grade distributed rate limiting library for Go (Go 1.24+). It is architected from the ground up for high-throughput, low-latency API gateways and microservices that cannot tolerate garbage collection pauses or lock contention under heavy concurrency.
+An API that runs on several servers has to count requests in one shared place, usually Redis. That works until Redis is slow or unreachable. Then most services either let every request through, or fail requests that have nothing wrong with them.
 
-## Architecture
+RateShield takes a third way. Each server keeps limiting from its own memory, with its share of the limit, until Redis is back.
 
-RateShield utilizes the **Strategy Pattern** combined with **Dependency Inversion**, decoupling rate limiting algorithms (Token Bucket, Fixed Window, Sliding Window Counter, Sliding Window Log) from backend storage implementations:
+## How the failover works
 
-```
- ┌──────────────────────────────────────────────────────────────────┐
- │                        HTTP Request / API                        │
- └────────────────────────────────┬─────────────────────────────────┘
-                                  │
-                                  ▼
- ┌──────────────────────────────────────────────────────────────────┐
- │                   Middleware / Key Extractor                     │
- │          (net/http, Gin, Fiber, Echo, Chi | IP / User)           │
- └────────────────────────────────┬─────────────────────────────────┘
-                                  │
-                                  ▼
- ┌──────────────────────────────────────────────────────────────────┐
- │                        rateshield.Limiter                        │
- └────────────────────────────────┬─────────────────────────────────┘
-                                  │
-         ┌────────────────────────┼────────────────────────┐
-         ▼                        ▼                        ▼
- ┌───────────────┐        ┌───────────────┐        ┌───────────────┐
- │ Token Bucket  │        │ Fixed Window  │        │Sliding Window │
- └───────┬───────┘        └───────┬───────┘        └───────┬───────┘
-         │                        │                        │
-         └────────────────────────┼────────────────────────┘
-                                  │
-                                  ▼
- ┌──────────────────────────────────────────────────────────────────┐
- │                         store.Store                              │
- │   (Sharded Memory | Atomic Redis Lua | Resilient Fallback)       │
- └──────────────────────────────────────────────────────────────────┘
+1. A request that fails on Redis is checked in memory instead.
+2. After five failures in a row a circuit breaker opens, and requests stop waiting for Redis.
+3. After five seconds, one request at a time tries Redis again. Two successes in a row close the breaker.
+
+```go
+resilient, err := store.NewFallback(store.FallbackConfig{
+	Primary:             redisStore,
+	Secondary:           store.NewMemory(),
+	FallbackScaleFactor: 0.25, // 4 servers, so each allows a quarter of the limit
+	OnFallback: func(ctx context.Context, key string, err error) {
+		slog.WarnContext(ctx, "rate limiting from memory", "error", err)
+	},
+})
 ```
 
-## Key Technical Innovations
+You can try a small model of this in the [failover lab](/labs/distributed-systems/failover-patterns/).
 
-1. **64-Shard Mutex Memory Engine**: Partitions the hash space into 64 distinct lock domains using bitwise indexing (`hash & (numShards - 1)`) with `[48]byte` cache-line padding to prevent false sharing and eliminate cross-core lock contention.
-2. **Zero-Allocation Execution (`0 B/op`)**: Exploits value receivers (`AllowFast` / `AllowNFast`) and stack allocation semantics to ensure zero heap allocations during rate evaluations.
-3. **Atomic Distributed Redis Lua**: Single round-trip evaluation with full auxiliary key cleanup via SCAN on reset, guaranteeing race-condition-free operation across distributed Kubernetes replicas.
-4. **Resilient Failover**: Automatically degrades from Redis cluster to localized sharded memory if network partitions occur.
-5. **Context Cancellation Guards**: All memory store evaluation methods verify `ctx.Err()` prior to acquiring shard locks, preventing goroutine pile-up on cancelled requests.
-6. **Modern IETF Headers**: Supports modern `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` standard headers alongside legacy `X-RateLimit-*`.
+There are limits to what this can promise. Counts do not carry over, so a client can get a few extra requests at the switch. Each server also needs to know its share, which means setting the scale factor to match the number of servers.
 
-## Benchmark Details
+## Correct counts across servers
 
-Evaluated on 12th Gen Intel(R) Core(TM) i5-12450H (`go test -bench=. -benchmem ./algorithms`):
+Two servers that read a counter at the same moment can both see 99 and both allow request 100. RateShield runs the whole check as one Lua script inside Redis, so nothing can happen in between. The script uses the Redis clock, so servers whose clocks disagree still agree on when a window starts. It also works on Redis Cluster.
 
-- **Token Bucket (Multi-Key)**: ~36 ns/op | 0 B/op | 0 allocs
-- **Fixed Window (Multi-Key)**: ~33 ns/op | 0 B/op | 0 allocs
-- **Sliding Window Counter (Multi-Key)**: ~33 ns/op | 0 B/op | 0 allocs
-- **Sliding Window Log (AllowFast)**: ~1,456 ns/op | 0 B/op | 0 allocs
+## Fast enough to forget about
+
+The in-memory store splits its keys over 64 shards, each with its own lock. Clients only wait for each other when their keys land in the same shard.
+
+| Algorithm | Many keys | One key |
+| :--- | ---: | ---: |
+| Token bucket | 62 ns | 199 ns |
+| Fixed window | 60 ns | 181 ns |
+| Sliding window counter | 61 ns | 184 ns |
+| Sliding window log | not measured | 850 ns |
+
+Time per check on an Apple M5 with Go 1.27 and 10 goroutines, the median of six runs. "Many keys" uses 64 keys. No check allocates memory. With Redis, the network round trip costs far more than any of these.
+
+## How it is tested
+
+- 10,000 goroutines hit a bucket of 5,000 that refills at 1,000 a second. 5,028 requests were allowed in the 29 ms the test took, which is the bucket plus what refilled in that time.
+- 2,000 concurrent requests went through the Lua scripts with a limit of 1,000. Exactly 1,000 were allowed.
+- Two servers shared a limit of 20 while a real Redis was stopped and started. They allowed 20 requests before, 20 during and 20 after.
+
+## What I learned
+
+The hardest part was not the speed. It was working out who the client is. Behind a proxy, every request seems to come from the proxy, and the header that names the real client can be faked by anyone. RateShield now ignores that header unless you list the proxies you trust.
+
+I wrote more about the design in [How I built RateShield](/blog/building-rateshield/).

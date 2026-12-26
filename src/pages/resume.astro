@@ -1,471 +1,179 @@
 ---
+import JobList from '../components/JobList.astro';
+import { EDUCATION, INTERESTS, RESUME_PROJECTS, SKILLS, SUMMARY } from '../data/resume';
+import { SITE } from '../data/site';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { SITE, EXPERIENCES, EDUCATION, SKILL_CATEGORIES, INTERESTS } from '../data/site';
-import { RESUME_SUMMARY, RESUME_PROJECTS } from '../data/profile';
+
+const contacts = [
+  { href: `mailto:${SITE.email}`, label: SITE.email },
+  { href: SITE.social.linkedin, label: 'linkedin.com/in/bshome19' },
+  { href: SITE.social.github, label: 'github.com/bshome19' },
+  { href: `${SITE.url}/`, label: 'bishweshwar.com' },
+];
 ---
 
-<BaseLayout title={`Resume — ${SITE.name}`} description="Full professional resume of Bishweshwar Shome: Senior Software Engineer with 6+ years experience in Go, Python, and distributed systems.">
-  <div class="resume-page">
-    <div class="container">
-      <!-- Top Action Bar (hidden when printed) -->
-      <div class="resume-action-bar no-print">
-        <div>
-          <span class="badge badge-active"><span class="status-dot"></span> Verified Resume Data</span>
-        </div>
-        <div class="action-buttons">
-          <button type="button" id="resume-print-btn" class="btn btn-primary btn-sm">
-            🖨️ Print / Save as PDF
-          </button>
-          <a href={`mailto:${SITE.email}`} class="btn btn-secondary btn-sm">
-            ✉️ Contact Bishweshwar
-          </a>
-        </div>
-      </div>
+<BaseLayout title="Resume" description="Resume of Bishweshwar Shome, senior software engineer with 6+ years of experience in Go and Python.">
+  <div class="container page">
+    <header class="page-header">
+      <h1>{SITE.name}</h1>
+      <p class="lead">Senior software engineer</p>
+      <ul class="contacts">{contacts.map(({ href, label }) => <li><a href={href}>{label}</a></li>)}</ul>
+      <button type="button" class="btn btn-primary no-print" id="print">Print or save as PDF</button>
+    </header>
 
-      <!-- Resume Document Sheet -->
-      <div class="resume-sheet">
-        <!-- Header -->
-        <header class="resume-header">
-          <h1 class="candidate-name">{SITE.name.toUpperCase()}</h1>
-          <div class="candidate-contact">
-            <span>Bengaluru, India</span>
-            <span class="sep">&bull;</span>
-            <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
-            <span class="sep">&bull;</span>
-            <a href={SITE.social.linkedin} target="_blank" rel="noopener noreferrer">linkedin.com/in/bshome19</a>
-            <span class="sep">&bull;</span>
-            <a href={SITE.social.github} target="_blank" rel="noopener noreferrer">github.com/bshome19</a>
+    <p class="summary">{SUMMARY}</p>
+
+    <section>
+      <h2>Experience</h2>
+      <JobList />
+    </section>
+
+    <section>
+      <h2>Projects</h2>
+      {
+        RESUME_PROJECTS.map(({ title, period, href, points }) => (
+          <div class="entry">
+            <h3>
+              <a href={href}>{title}</a>
+            </h3>
+            {period && <p class="muted">{period}</p>}
+            <ul>
+              {points.map((point) => (
+                <li>{point}</li>
+              ))}
+            </ul>
           </div>
-        </header>
+        ))
+      }
+    </section>
 
-        <!-- Professional Summary -->
-        <section class="resume-section">
-          <h2 class="section-heading">PROFESSIONAL SUMMARY</h2>
-          <p class="summary-text">{RESUME_SUMMARY}</p>
-        </section>
+    <section>
+      <h2>Skills</h2>
+      <dl class="skills">
+        {
+          SKILLS.map(({ title, items }) => (
+            <div>
+              <dt>{title}</dt>
+              <dd>{items.join(', ')}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
 
-        <!-- Technical Skills -->
-        <section class="resume-section">
-          <h2 class="section-heading">TECHNICAL SKILLS</h2>
-          <div class="skills-table">
-            {
-              SKILL_CATEGORIES.map((category) => (
-                <div class="skill-row">
-                  <span class="skill-label">{category.title}:</span>
-                  <span class="skill-values">{category.skills.join(', ')}</span>
-                </div>
-              ))
-            }
+    <section>
+      <h2>Education</h2>
+      {
+        EDUCATION.map(({ degree, school, period, coursework }) => (
+          <div class="entry">
+            <h3>
+              {degree}, {school}
+            </h3>
+            <p class="muted">{period}</p>
+            {coursework && <p>Coursework: {coursework.join(', ')}</p>}
           </div>
-        </section>
+        ))
+      }
+    </section>
 
-        <!-- Experience -->
-        <section class="resume-section">
-          <h2 class="section-heading">EXPERIENCE</h2>
-          <div class="experience-entries">
-            {
-              EXPERIENCES.map((exp) => (
-                <div class="entry">
-                  <div class="entry-header">
-                    <div>
-                      <h3 class="entry-role">{exp.role}</h3>
-                      <div class="entry-company">
-                        <strong>{exp.company}</strong>
-                        {exp.subcontract && <span class="entry-sub">({exp.subcontract})</span>}
-                      </div>
-                    </div>
-                    <div class="entry-meta">
-                      <span class="entry-period">{exp.period}</span>
-                      <span class="entry-loc">{exp.location}</span>
-                    </div>
-                  </div>
-
-                  <ul class="entry-bullets">
-                    {exp.highlights.map((h) => (
-                      <li>{h}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))
-            }
-          </div>
-        </section>
-
-        <!-- Projects -->
-        <section class="resume-section">
-          <h2 class="section-heading">PROJECTS</h2>
-          <div class="projects-entries">
-            {
-              RESUME_PROJECTS.map((project) => (
-                <div class="project-entry">
-                  <h3 class="project-entry-title">
-                    <strong>{project.title}</strong>
-                  </h3>
-                  <p class="project-entry-desc">{project.description}</p>
-                </div>
-              ))
-            }
-          </div>
-        </section>
-
-        <!-- Education -->
-        <section class="resume-section">
-          <h2 class="section-heading">EDUCATION</h2>
-          <div class="edu-entries">
-            {
-              EDUCATION.map((edu) => (
-                <div class="edu-entry">
-                  <div class="edu-entry-header">
-                    <div>
-                      <h3 class="edu-entry-degree"><strong>{edu.degree}</strong></h3>
-                      <div class="edu-entry-school">{edu.institution}</div>
-                    </div>
-                    <span class="edu-entry-period">{edu.period}</span>
-                  </div>
-                  {edu.coursework && (
-                    <p class="edu-coursework">
-                      <strong>Relevant Coursework:</strong> {edu.coursework.join(', ')}.
-                    </p>
-                  )}
-                </div>
-              ))
-            }
-          </div>
-        </section>
-
-        <!-- Interests -->
-        <section class="resume-section">
-          <h2 class="section-heading">INTERESTS</h2>
-          <ul class="interests-list">
-            <li><strong>Technical:</strong> {INTERESTS.technical.join(', ')}</li>
-            <li><strong>Personal:</strong> {INTERESTS.personal.join(', ')}.</li>
-          </ul>
-        </section>
-      </div>
-    </div>
+    <section>
+      <h2>Interests</h2>
+      <p>{INTERESTS.join(', ')}</p>
+    </section>
   </div>
 </BaseLayout>
 
 <script>
-  document.getElementById('resume-print-btn')?.addEventListener('click', () => {
-    window.print();
-  });
+  document.getElementById('print')!.addEventListener('click', () => window.print());
 </script>
 
 <style>
-  .resume-page {
-    padding: 2.5rem 0 5rem;
-    background: var(--bg-base);
-  }
-
-  .resume-action-bar {
+  .contacts {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
+    gap: 0.3rem 1.4rem;
+    margin-block: 0.8rem 1.4rem;
+    list-style: none;
   }
 
-  .action-buttons {
-    display: flex;
-    gap: 0.75rem;
+  .summary {
+    max-width: 46rem;
+    font-size: 1.1rem;
   }
 
-  /* Resume Paper Sheet */
-  .resume-sheet {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: 3rem 2.5rem;
-    max-width: 860px;
-    margin: 0 auto;
-    box-shadow: var(--shadow-md);
+  section {
+    margin-top: 2.75rem;
   }
 
-  @media (max-width: 640px) {
-    .resume-sheet {
-      padding: 1.75rem 1.25rem;
-    }
-  }
-
-  /* Candidate Header */
-  .resume-header {
-    text-align: center;
-    border-bottom: 2px solid var(--border-default);
-    padding-bottom: 1.5rem;
-    margin-bottom: 1.75rem;
-  }
-
-  .candidate-name {
-    font-size: 1.85rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    margin: 0 0 0.5rem;
-    color: var(--text-primary);
-  }
-
-  .candidate-contact {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: 0.5rem;
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    color: var(--text-secondary);
-  }
-
-  .candidate-contact a {
-    color: var(--text-secondary);
-    text-decoration: none;
-  }
-
-  .candidate-contact a:hover {
-    color: var(--accent-primary);
-    text-decoration: underline;
-  }
-
-  .sep {
-    color: var(--border-hover);
-  }
-
-  /* Sections */
-  .resume-section {
-    margin-bottom: 1.75rem;
-  }
-
-  .section-heading {
-    font-family: var(--font-mono);
-    font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--accent-primary);
-    border-bottom: 1px solid var(--border-subtle);
-    padding-bottom: 0.35rem;
-    margin: 0 0 0.75rem;
-  }
-
-  .summary-text {
-    font-size: 0.9375rem;
-    line-height: 1.65;
-    color: var(--text-secondary);
-    margin: 0;
-  }
-
-  /* Skills Table */
-  .skills-table {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    font-size: 0.875rem;
-  }
-
-  .skill-row {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 0.25rem;
-  }
-
-  @media (min-width: 600px) {
-    .skill-row {
-      grid-template-columns: 200px 1fr;
-    }
-  }
-
-  .skill-label {
-    font-weight: 600;
-    color: var(--text-primary);
-  }
-
-  .skill-values {
-    color: var(--text-secondary);
-  }
-
-  /* Experience */
-  .experience-entries {
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
+  h2 {
+    margin-bottom: 0.9rem;
   }
 
   .entry {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
+    padding-block: 1rem;
+    border-top: 1px solid var(--border-subtle);
+    break-inside: avoid;
   }
 
-  .entry-header {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.5rem;
-  }
-
-  .entry-role {
-    font-size: 1.05rem;
-    margin: 0;
-    color: var(--text-primary);
-  }
-
-  .entry-company {
-    font-size: 0.9375rem;
+  .entry ul {
+    margin-top: 0.4rem;
+    padding-left: 1.2rem;
+    max-width: 46rem;
     color: var(--text-secondary);
   }
 
-  .entry-sub {
-    font-size: 0.8125rem;
-    color: var(--text-muted);
-    margin-left: 0.25rem;
+  .skills > div {
+    display: grid;
+    gap: 0 2.5rem;
+    padding-block: 0.6rem;
+    border-top: 1px solid var(--border-subtle);
   }
 
-  .entry-meta {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.15rem;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    color: var(--text-muted);
-  }
-
-  .entry-period {
+  dt {
     font-weight: 600;
-    color: var(--text-primary);
   }
 
-  .entry-bullets {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    margin-top: 0.35rem;
-  }
-
-  .entry-bullets li {
-    position: relative;
-    padding-left: 1.25rem;
-    font-size: 0.875rem;
-    color: var(--text-secondary);
-    line-height: 1.55;
-  }
-
-  .entry-bullets li::before {
-    content: "•";
-    position: absolute;
-    left: 0.25rem;
-    color: var(--accent-primary);
-  }
-
-  /* Projects Entries */
-  .projects-entries {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .project-entry {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-  }
-
-  .project-entry-title {
-    font-size: 0.95rem;
-    margin: 0;
-    color: var(--text-primary);
-  }
-
-  .project-entry-desc {
-    font-size: 0.875rem;
-    color: var(--text-secondary);
-    line-height: 1.55;
-    margin: 0;
-  }
-
-  /* Education */
-  .edu-entries {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .edu-entry-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-  }
-
-  .edu-entry-degree {
-    font-size: 0.95rem;
-    margin: 0;
-    color: var(--text-primary);
-  }
-
-  .edu-entry-school {
-    font-size: 0.875rem;
+  dd {
     color: var(--text-secondary);
   }
 
-  .edu-entry-period {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    color: var(--text-muted);
+  @media (min-width: 46rem), print {
+    .skills > div {
+      grid-template-columns: 12rem minmax(0, 1fr);
+    }
   }
 
-  .edu-coursework {
-    font-size: 0.8125rem;
-    color: var(--text-secondary);
-    margin: 0.25rem 0 0;
-    line-height: 1.5;
-  }
-
-  /* Interests */
-  .interests-list {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    font-size: 0.875rem;
-    color: var(--text-secondary);
-  }
-
-  /* Print Styles Override for Clean Paper Layout */
   @media print {
-    .resume-page {
-      padding: 0 !important;
-      background: #ffffff !important;
+    @page {
+      margin: 12mm 14mm;
     }
 
-    .resume-sheet {
-      border: none !important;
-      box-shadow: none !important;
-      padding: 0 !important;
-      max-width: 100% !important;
-      background: #ffffff !important;
-      color: #000000 !important;
+    :global(html) {
+      font-size: 9.2pt;
+      line-height: 1.42;
     }
 
-    .candidate-name, .entry-role, .entry-period, .skill-label {
-      color: #000000 !important;
+    .page-header,
+    .contacts {
+      margin-bottom: 0.5rem;
     }
 
-    .section-heading {
-      color: #000000 !important;
-      border-bottom: 1px solid #000000 !important;
+    section {
+      margin-top: 0.8rem;
     }
 
-    .summary-text, .skill-values, .entry-bullets li, .project-entry-desc, .edu-entry-school, .edu-coursework, .interests-list {
-      color: #111111 !important;
+    h1 {
+      font-size: 20pt;
     }
 
-    .entry-bullets li::before {
-      color: #000000 !important;
+    h2 {
+      font-size: 13pt;
+      margin-bottom: 0.2rem;
+      break-after: avoid;
     }
 
-    .candidate-contact, .candidate-contact a {
-      color: #333333 !important;
+    .entry {
+      padding-block: 0.25rem;
     }
   }
 </style>

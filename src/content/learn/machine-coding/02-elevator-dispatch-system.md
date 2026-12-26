@@ -1,26 +1,18 @@
 ---
 id: machine-coding-elevator
-title: "Building an Elevator Dispatch System"
+title: "Build an elevator dispatcher"
+description: "Model each elevator as a state machine, then decide which one answers a call."
 track: machine-coding
-module: state-machines
 level: advanced
-duration: 35
 prerequisites: [machine-coding-parking-lot]
 concepts: [state-machine, scheduling-algorithm, scan-algorithm, event-loop, concurrency]
-tags: [advanced, machine-coding, elevator, state-machine, scheduling]
-interactive:
-  type: code-playground
-  enabled: true
+tags: [machine-coding, elevator, state-machine, scheduling]
 order: 2
 ---
-
-# Building an Elevator Dispatch System
 
 An elevator system is a beautiful engineering problem because it looks trivial until you start thinking about it. One elevator, one button? Easy. Six elevators, 40 floors, hundreds of people, and the constraint that nobody should wait more than 60 seconds? That's a real optimization problem.
 
 This exercise forces you to model concurrent state machines — each elevator is an independent machine with its own state, moving between floors, opening and closing doors. The dispatcher must coordinate them intelligently.
-
----
 
 ## The Requirements
 
@@ -29,8 +21,6 @@ This exercise forces you to model concurrent state machines — each elevator is
 - Each elevator has floor-selection buttons inside
 - The system should minimize average wait time
 - Multiple elevators can move simultaneously
-
----
 
 ## The Core Entities
 
@@ -67,17 +57,15 @@ class FloorRequest:
     direction: Direction  # Which way the person wants to go
 ```
 
----
-
 ## The SCAN Algorithm
 
-The simplest effective elevator algorithm is **SCAN** (also called the elevator algorithm, because... it's how elevators work):
+The simplest effective elevator algorithm is **SCAN**, also called the elevator algorithm. (Strictly, SCAN travels to the last floor before turning. The version below turns at the last request, which is known as LOOK.)
 
 1. Move in one direction, stopping at all requested floors along the way
 2. When there are no more requests in the current direction, reverse
 3. Continue sweeping back and forth
 
-This is the same algorithm used by disk schedulers to optimize read head movement — which is why it's called the "elevator algorithm" in operating systems textbooks.
+Operating systems have used the same idea to order the movements of a hard disk's read head.
 
 ```python
 class Elevator:
@@ -88,12 +76,14 @@ class Elevator:
     
     def add_destination(self, floor: int):
         with self.lock:
-            self.state.destinations.add(floor)
-            if self.state.is_idle:
+            # Choose a direction before adding: with a destination,
+            # the elevator no longer counts as idle
+            if self.state.direction == Direction.IDLE:
                 if floor > self.state.current_floor:
                     self.state.direction = Direction.UP
                 elif floor < self.state.current_floor:
                     self.state.direction = Direction.DOWN
+            self.state.destinations.add(floor)
     
     def step(self) -> str:
         """Advance the elevator by one time step. Returns action taken."""
@@ -122,8 +112,6 @@ class Elevator:
             
             return f"Elevator {self.state.id}: moving to floor {self.state.current_floor}"
 ```
-
----
 
 ## The Dispatcher: Choosing Which Elevator Responds
 
@@ -167,9 +155,7 @@ class ElevatorDispatcher:
         return distance + elevator.total_floors  # Penalize significantly
 ```
 
-This is a greedy algorithm — it picks the locally optimal elevator for each request. More sophisticated dispatchers use look-ahead algorithms that consider future requests, but the greedy approach works well in practice.
-
----
+This is a greedy algorithm — it picks the locally optimal elevator for each request. It also forgets which way the person wants to go once the elevator is chosen, so an elevator may stop on its way down for someone going up. Try to fix that as an exercise.
 
 ## Key Design Insights
 
@@ -177,7 +163,7 @@ This is a greedy algorithm — it picks the locally optimal elevator for each re
 
 2. **SCAN algorithm**: Simple, fair, and efficient — it minimizes unnecessary direction changes.
 
-3. **Thread safety**: Each elevator has its own lock. The dispatcher can query elevator states without blocking other elevators.
+3. **Thread safety**: Each elevator has its own lock. The dispatcher reads their states without locking, so its choice may be slightly out of date. That costs a little time but breaks nothing.
 
 4. **Strategy for dispatch**: The cost function is the strategy. You can swap it for a more sophisticated algorithm without changing the elevator logic.
 

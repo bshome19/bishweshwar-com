@@ -1,20 +1,15 @@
 ---
 id: caching-topologies-eviction
-title: "Why Fast Systems Cache (And When Caches Lie)"
+title: "Why fast systems cache"
+description: "Cache-aside, write-through and write-back, how a cache decides what to drop, and how stale data gets in."
 track: caching
-module: caching-fundamentals
 level: intermediate
-duration: 22
 prerequisites: [foundations-computer-architecture]
 concepts: [caching, cache-aside, read-through, write-through, write-back, eviction, lru, lfu, ttl, cache-invalidation]
-tags: [intermediate, caching, performance, memory-hierarchy, eviction-policies]
-interactive:
-  type: cache-simulator
-  enabled: true
+tags: [caching, performance, memory-hierarchy, eviction-policies]
+simulator: cache
 order: 1
 ---
-
-# Why Fast Systems Cache (And When Caches Lie)
 
 Your CPU has three caches (L1, L2, L3) that it didn't ask anyone's permission to build. Your operating system maintains a buffer cache of recently-read disk blocks. Your browser caches website resources. Your DNS resolver caches name lookups. Your CDN caches static assets at 200+ edge locations globally.
 
@@ -23,8 +18,6 @@ Nobody decided "let's add caching." Caching emerged everywhere because it's a re
 If you want to serve 100,000 requests per second from a database that can handle 1,000 queries per second — math says that won't work. You need to serve most requests from somewhere faster, and that somewhere is a cache.
 
 Understanding caching isn't about learning the patterns (cache-aside, read-through, write-back). It's about understanding why those patterns exist — what problem they solve, what problem they create, and when to use each.
-
----
 
 ## The Memory Hierarchy, Again
 
@@ -46,9 +39,7 @@ If you can answer a request from cache, you get:
 
 The trade-off: cached data might be **stale** — it reflects the state of the world at the moment it was cached, not the current state.
 
-This is the core tension in every caching decision: **speed vs freshness**. Cache hit = fast and possibly stale. Cache miss = slow and definitely fresh.
-
----
+This is the core tension in every caching decision: **speed vs freshness**. Cache hit = fast and possibly stale. Cache miss = slow and fresh (unless you read from a replica that is behind).
 
 ## Cache Aside: The Default Pattern
 
@@ -97,8 +88,6 @@ The **TTL** (Time To Live) is the lifeline that controls staleness. Set it short
 
 Choosing the right TTL is a product decision: what level of staleness is acceptable for this specific data?
 
----
-
 ## Read-Through: Hiding Complexity in the Cache Layer
 
 **Read-through** caching is similar to cache-aside, but the cache layer itself is responsible for loading from the database on misses — your application code only ever talks to the cache.
@@ -118,9 +107,7 @@ The application asks the cache for data. If it's not there, the cache (not the a
 - First request after cache miss is still slow (database fetch)
 - Less control from the application (sometimes you want to know if it was a cache hit)
 
-Read-through is common in caching frameworks like ActiveRecord caching in Rails, or Hibernate second-level caches in Java.
-
----
+In Java, a Caffeine `LoadingCache` works this way: you give it a function that loads a missing entry. DynamoDB Accelerator (DAX) does the same as a service.
 
 ## Write-Through: Keeping Cache and Database Synchronized
 
@@ -128,29 +115,27 @@ When a user updates data, what do you do with the cache?
 
 In cache-aside/read-through, the cache entry either expires (by TTL) or gets invalidated explicitly. But what if you want the cache to always be up to date?
 
-**Write-through** caching updates the cache and the database simultaneously:
+**Write-through** caching updates both as part of the same request:
 
 ```
 On write:
-1. Write to cache
-2. Write to database
+1. Write to database
+2. Write to cache
 3. Return success to client (after both succeed)
 ```
 
-Both writes happen together. The cache is always in sync.
+The database comes first. If you wrote the cache first and the database then failed, readers would see a value that was never saved.
 
 **Advantages**:
-- Cache is never stale — reads always get the current value
-- No cache invalidation logic needed
+- The cache is almost always current
+- Reads of recently written data are fast
 
 **Disadvantages**:
 - Writes are slower — you're doing two writes instead of one
 - Every written value gets cached, even values that will never be read. This wastes cache space.
-- If the database write fails after the cache write, you have inconsistency
+- It is not atomic. If the cache write fails, or two writes reach the cache in a different order than the database, the cache is wrong until the entry expires. Set a TTL anyway
 
 Write-through is great for read-heavy workloads where you absolutely need to minimize stale reads and can accept slower writes.
-
----
 
 ## Write-Back (Write-Behind): Optimizing Write Speed at the Cost of Durability
 
@@ -171,11 +156,9 @@ On write:
 - **Durability risk**: If the cache server crashes before the async database write, those writes are **permanently lost**
 - **Complex failure handling**: The cache needs to be treated as durable (with its own replication and persistence)
 
-Write-back is used in extreme write-heavy scenarios where you're willing to risk small amounts of data loss for write throughput. HDD controllers use write-back internally. Some databases use it for hot tables. Redis with AOF (Append-Only File) provides a form of this.
+Write-back is used in extreme write-heavy scenarios where you're willing to risk small amounts of data loss for write throughput. Your operating system does this: it keeps file writes in memory and sends them to disk later, unless a program calls `fsync`. Counters, such as views of a video, are a good use in web applications.
 
 The question to ask before using write-back: **can we tolerate losing the last N seconds of writes?** If yes, it might be appropriate.
-
----
 
 ## Cache Eviction: What Happens When the Cache Is Full
 
@@ -189,7 +172,7 @@ The intuition: recently used items are likely to be used again soon. Items not a
 
 Implementation: maintain a doubly-linked list ordered by recency, plus a hash map for O(1) lookup. On access, move the item to the front. When full, evict the item at the back.
 
-LRU is the most common eviction policy for general-purpose caches (Redis by default, Memcached options).
+LRU is the most common policy for general-purpose caches. Check your settings, though. Redis does not evict anything by default: when it reaches its memory limit, writes fail. Choose a policy such as `allkeys-lru`, which samples a few keys and evicts the oldest of them.
 
 **LFU (Least Frequently Used)**: Evict the item that has been accessed the fewest times overall.
 
@@ -204,8 +187,6 @@ But LFU has a "recency problem": an item that was very popular 6 months ago but 
 **Random**: Evict a random item. Surprisingly effective in practice for some access patterns, and trivially simple to implement.
 
 **For most web application caches: use LRU**. It's correct for most workloads and has excellent implementation support.
-
----
 
 ## Cache Invalidation: The Hard Problem
 
@@ -245,13 +226,11 @@ The fix: use **version tags** or **compare-and-set** operations when writing to 
 
 This is why data with complex caching dependencies is often given very short TTLs ("good enough freshness") rather than trying to actively invalidate every dependent cache. The complexity isn't worth it for data that changes rarely.
 
----
-
 ## The Cache Is a Bet
 
 Every cache is a bet: **this data will be requested again before it changes**.
 
-When the bet pays off: cache hit, fast response, reduced database load.
+When the bet pays off, you get a fast response and a quieter database.
 
 When the bet fails: cache miss (request is slower, database is queried), or worse, stale data served to users.
 
@@ -262,5 +241,3 @@ Some bets are easy: DNS records (change rarely, requested constantly, small data
 Some bets are hard: shopping cart contents (changes frequently, must be accurate), inventory levels during a sale (changes very rapidly, staleness causes real problems — you might sell more than you have).
 
 For hard bets, you might choose not to cache, or to cache with very short TTLs, or to use write-through so the cache is always current.
-
-In the next lesson, we'll look at two failure modes that happen when caches are used at scale: the **thundering herd** (when a cache miss causes everyone to hit the database at once) and **cache stampedes** (a similar problem with different timing). These aren't edge cases — they're the rule at large scale, and defending against them requires specific design patterns.

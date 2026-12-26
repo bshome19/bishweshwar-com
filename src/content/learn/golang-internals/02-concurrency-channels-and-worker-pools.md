@@ -1,22 +1,16 @@
 ---
 id: golang-concurrency-channels-worker-pools
-title: "GMP Scheduler, Sharded Maps, Worker Pools, and Zero-Leak Cancellation"
-description: "Master Go's M:N scheduler, read-heavy Mutex vs. RWMutex contention, 32-shard maps with hash/fnv, bounded worker pools, deterministic context cancellation, and the FetchAllFeeds pattern."
+title: "Go concurrency without leaks"
+description: "The scheduler, sharded maps, bounded worker pools and cancellation that always ends every goroutine."
 track: golang-internals
-module: concurrency-patterns
 level: advanced
-duration: 30
 prerequisites: [golang-memory-receivers-defer]
 concepts: [gmp-scheduler, rwmutex, sharded-map, worker-pool, channels, context-cancellation, goroutine-leak]
-tags: [advanced, golang, concurrency, channels, worker-pools, context]
+tags: [golang, concurrency, channels, worker-pools, context]
 order: 2
 ---
 
-# GMP Scheduler, Sharded Maps, Worker Pools, and Zero-Leak Cancellation
-
 Goroutines are cheap, which makes them easy to launch—and dangerously easy to leak or deadlock. Production Go bugs rarely come from syntax; they come from lock contention on a single global map, channels closed from the wrong side, or workers parked forever on an unbuffered send after a caller timed out.
-
----
 
 ## The GMP Scheduler in Five Minutes
 
@@ -30,8 +24,6 @@ An `M` must hold a `P` to execute Go code. When a goroutine performs a blocking 
 
 When one `P`'s local queue runs empty, it **work-steals** half the queue from another `P`, keeping all CPU cores busy without a single contended global lock.
 
----
-
 ## `sync.Mutex` vs. `sync.RWMutex` and Sharded Maps
 
 For balanced read/write critical sections, prefer a plain `sync.Mutex`. It is simpler and carries slightly lower atomic overhead.
@@ -42,13 +34,13 @@ For **read-heavy workloads** (say 98% lookups, 2% writes—like an in-memory rou
 
 Even with `RWMutex`, a single map holding 2 million keys stalls the entire service during a TTL purge or write burst: holding `Lock()` pauses *every* reader across all cores.
 
-The fix is **lock sharding** using a fast non-cryptographic hash (`hash/fnv`):
+The fix is **lock sharding**: split the map into parts, each with its own lock, and pick the part with a hash of the key. `hash/maphash` is fast and uses a random seed, so nobody can choose keys that all land in one shard:
 
 ```go
 package cache
 
 import (
-    "hash/fnv"
+    "hash/maphash"
     "sync"
 )
 
@@ -60,11 +52,12 @@ type shard struct {
 }
 
 type ShardedMap struct {
+    seed   maphash.Seed
     shards [shardCount]shard
 }
 
 func NewShardedMap() *ShardedMap {
-    sm := &ShardedMap{}
+    sm := &ShardedMap{seed: maphash.MakeSeed()}
     for i := range sm.shards {
         sm.shards[i].data = make(map[string]string)
     }
@@ -72,9 +65,7 @@ func NewShardedMap() *ShardedMap {
 }
 
 func (sm *ShardedMap) getShard(key string) *shard {
-    h := fnv.New32a()
-    _, _ = h.Write([]byte(key))
-    return &sm.shards[h.Sum32()%shardCount]
+    return &sm.shards[maphash.String(sm.seed, key)%shardCount]
 }
 
 func (sm *ShardedMap) Get(key string) (string, bool) {
@@ -93,14 +84,12 @@ func (sm *ShardedMap) Set(key, val string) {
 }
 ```
 
-When a background sweeper cleans shard 7, shards 0–6 and 8–31 keep serving reads at full speed. Contention drops roughly by a factor of `N` (32x), flattening p99 latency.
+When a background sweeper cleans shard 7, shards 0–6 and 8–31 keep serving reads at full speed. If keys are spread evenly, contention drops sharply. It does nothing for a single key that everybody wants.
 
 ### Two Deadlock Rules
 
 - **Never mutate a map under `RLock()`**—not even "lazy expiration" deleting an expired key.
 - **Never upgrade `RLock()` to `Lock()`** without calling `RUnlock()` first. That guarantees an instant self-deadlock.
-
----
 
 ## Bounded Worker Pools and Channel Ownership
 
@@ -114,13 +103,11 @@ Launching one goroutine per incoming URL or message without a bound works until 
 
 Why must `wg.Wait(); close(results)` run in its own goroutine? Because if the caller executes `wg.Wait()` *before* ranging over `results`, it works only by accident when `cap(results) >= numJobs`. The moment `numJobs > cap(results)` (say `cap(results) == 1`), workers block trying to send into the full `results` channel while the caller blocks in `wg.Wait()`—**classic deadlock**.
 
----
-
 ## Context Cancellation, Deterministic `select`, and `FetchAllFeeds`
 
 When a caller times out after 200 ms, every producer and worker must stop promptly. Wrapping channel sends and receives with `<-ctx.Done()` prevents orphaned goroutines from blocking forever.
 
-There is one subtle trap: when **both** `ctx.Done()` and a channel send are ready simultaneously, Go's `select` chooses **uniformly at random (50/50)**. To prevent sending stale results after cancellation, add a deterministic `if ctx.Err() != nil { return }` guard right before each send.
+There is one subtle trap: when **both** `ctx.Done()` and a channel send are ready simultaneously, Go's `select` chooses **uniformly at random (50/50)**. An `if ctx.Err() != nil { return }` check right before each send avoids most stale results. It can't avoid all of them, because the context can be cancelled just after the check. So the caller must check `ctx.Err()` too, and treat the results as incomplete when it is set.
 
 Here is the complete, leak-free `FetchAllFeeds` pattern combining all of these rules:
 
@@ -175,7 +162,7 @@ func FetchAllFeeds(
                     if !ok {
                         return
                     }
-                    // Deterministic cancellation check before work
+                    // Don't start work after cancellation
                     if ctx.Err() != nil {
                         return
                     }
@@ -183,7 +170,7 @@ func FetchAllFeeds(
                     data, err := fetch(ctx, url)
                     res := FeedResult{URL: url, Data: data, Err: err}
 
-                    // Deterministic cancellation check avoids 50/50 select race
+                    // select picks at random when both cases are ready
                     if ctx.Err() != nil {
                         return
                     }
@@ -226,6 +213,8 @@ func FetchAllFeeds(
 }
 ```
 
+Since Go 1.25, `wg.Go(func() { ... })` replaces the `Add` and `Done` pair.
+
 ### Testing for Zero Goroutine Leaks
 
 Always run concurrency tests with `-race` and verify goroutine counts settle back to baseline after cancellation:
@@ -259,11 +248,9 @@ func TestFetchAllFeeds_NoLeakOnCancel(t *testing.T) {
 
 Run it with `go test -race ./...` in CI.
 
----
-
 ## Summary Checklist
 
-- Prefer `sync.RWMutex` for read-heavy maps, and shard into 32–64 buckets via `hash/fnv` when purge/write pauses show up in p99.
+- Prefer `sync.RWMutex` for read-heavy maps, and split into 32–64 shards with `hash/maphash` when purge/write pauses show up in p99.
 - Keep channel ownership unambiguous: producer closes `jobs`; dedicated coordinator goroutine runs `wg.Wait(); close(results)`.
-- Guard both producer sends and worker sends with `select` + `<-ctx.Done()`, and add `if ctx.Err() != nil { return }` to eliminate random 50/50 sends after cancellation.
+- Guard both producer sends and worker sends with `select` + `<-ctx.Done()`, check `ctx.Err()` before starting work, and let the caller check it at the end.
 - Validate cancellation paths under `go test -race` and assert `runtime.NumGoroutine()` returns to baseline.

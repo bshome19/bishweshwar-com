@@ -1,20 +1,15 @@
 ---
 id: networking-tcp-udp
-title: "How Data Actually Travels Across a Network"
+title: "How data travels across a network"
+description: "How TCP makes an unreliable network reliable, what that costs, and when UDP or QUIC is the better choice."
 track: networking
-module: transport-protocols
 level: beginner
-duration: 24
 prerequisites: [foundations-computer-architecture]
 concepts: [tcp, udp, three-way-handshake, congestion-control, packet-loss, reliable-delivery, flow-control]
-tags: [beginner, networking, tcp, udp, protocols, transport-layer]
-interactive:
-  type: tcp-handshake
-  enabled: true
+tags: [networking, tcp, udp, protocols, transport-layer]
+simulator: http-retries
 order: 1
 ---
-
-# How Data Actually Travels Across a Network
 
 Here's a scenario that seems like a miracle: you open your browser, type a URL, and within 200ms you're looking at a webpage that required data from a server 5,000km away — data that traveled through dozens of intermediate devices, potentially across undersea fiber optic cables, and arrived perfectly intact and in the correct order.
 
@@ -23,8 +18,6 @@ The data doesn't travel as a single stream. It gets chopped into small chunks ca
 And all of this just... works. How?
 
 The answer is a protocol called **TCP** — one of the most elegant pieces of engineering in all of computing. Understanding TCP means understanding why networks behave the way they do, why certain optimizations work, and what you're actually trading when you choose UDP instead.
-
----
 
 ## The Problem TCP Solves
 
@@ -38,8 +31,6 @@ The underlying network (IP — the Internet Protocol) is fundamentally **unrelia
 IP handles routing — getting packets from source to destination. TCP handles everything else: reliability, ordering, flow control, and congestion control.
 
 Think of IP as the postal system and TCP as a protocol you agree on with someone you're mailing important documents to: "I'll number each page. If you don't confirm receipt of page 7 within 30 seconds, I'll send it again. Please always acknowledge what you received."
-
----
 
 ## How TCP Works: Building Reliability from Unreliability
 
@@ -93,8 +84,6 @@ This creates a characteristic sawtooth pattern: rate grows, packet loss occurs, 
 
 The key insight: **TCP's "slow start" isn't slow in absolute terms — it's slow compared to sending everything at once**. But it means the first few round-trips of a TCP connection are always running below maximum throughput. For short-lived connections (like many HTTP/1.1 requests), the connection closes before the rate ever gets high. This is one reason HTTP/2 (which multiplexes many requests over one TCP connection) is faster — the connection has time to warm up.
 
----
-
 ## When Does a Packet Get Lost?
 
 Packet loss happens when a network device's queue is full and it has no choice but to drop packets. This is called **tail-drop** and happens most commonly:
@@ -105,11 +94,11 @@ Packet loss happens when a network device's queue is full and it has no choice b
 
 TCP handles packet loss by retransmitting: if an acknowledgment for a packet doesn't arrive within a timeout period, the sender retransmits. The timeout is based on the **RTT (Round-Trip Time)** — TCP measures the actual round-trip latency and sets its timeout accordingly.
 
-But retransmission takes time — the full RTT to detect the loss (waiting for the ack that never comes) plus another RTT to retransmit and receive an ack. This is called **head-of-line blocking**: if packet 5 is lost, everything from packet 6 onward is held back until packet 5 is retransmitted and received, even if packets 6-100 arrived perfectly.
+Waiting for a timeout is slow, so there is a shortcut called **fast retransmit**. If packets 6, 7 and 8 arrive without 5, the receiver keeps acknowledging packet 4. Three such duplicates tell the sender to resend packet 5 at once. That still costs about one round trip.
 
-Head-of-line blocking is one of TCP's most significant performance limitations, and it's a core motivation for QUIC (the protocol underlying HTTP/3), which we'll cover in the next lesson.
+During that time, the receiver holds back everything after the gap. If packet 5 is lost, the application gets nothing from packet 6 onward, even if packets 6-100 arrived perfectly. This is called **head-of-line blocking**.
 
----
+Head-of-line blocking is one of TCP's most significant performance limitations, and it's a core motivation for QUIC (the protocol underlying HTTP/3), described below.
 
 ## UDP: When You Don't Need All of TCP's Guarantees
 
@@ -134,17 +123,15 @@ For some applications, these costs matter more than the guarantees:
 
 **Real-time gaming**: A player's position update is stale by the time it's retransmitted. Better to skip it and send the next update. Use UDP.
 
-**Live video streaming**: Video is continuously generated. A missed frame is better than a paused video waiting for a retransmit. Use UDP.
+**Video calls**: A missed frame is better than a frozen picture that waits for a retransmit. Use UDP. (Services such as YouTube and Twitch are different. They send video in chunks over HTTP and buffer a few seconds, so TCP or QUIC suits them.)
 
 **DNS queries**: A tiny request expecting a tiny response. The "reliable delivery" overhead of TCP is larger than the payload. Use UDP (with retry logic if no response comes).
 
-**VoIP**: Same as live video. A brief drop in audio is better than a pause. Use UDP.
+**Voice calls**: The same as video calls. A brief drop in audio is better than a pause. Use UDP.
 
 The pattern: **UDP is appropriate when your application has its own mechanisms for handling unreliable delivery, or when unreliable delivery is explicitly acceptable**.
 
-DNS could use TCP for reliability but the efficiency cost isn't worth it for tiny queries. Video streaming has its own buffering and quality-adaptation logic that handles packet loss better than TCP retransmission would. Gaming uses UDP with custom application-layer position reconciliation.
-
----
+DNS falls back to TCP when an answer is too large for one packet. Video calls lower their quality when packets go missing, which works better than waiting. Gaming uses UDP with custom application-layer position reconciliation.
 
 ## QUIC: Fixing TCP's Problems by Throwing It Out
 
@@ -154,7 +141,7 @@ QUIC's key innovations:
 
 **1. 0-RTT Connection Establishment**
 
-Regular TLS over TCP requires 2-3 round-trips before data can flow (TCP handshake + TLS handshake). QUIC's connection establishment is optimized: for a previously-visited server, you can send data in the *first* packet with 0 additional round-trips.
+TLS 1.3 over TCP needs 2 round trips before data can flow: one for TCP and one for TLS. QUIC combines them into 1. For a server you visited before, you can even send data in the *first* packet. An attacker can replay that first packet, so only use it for requests that are safe to repeat.
 
 **2. Multiplexing Without Head-of-Line Blocking**
 
@@ -168,8 +155,6 @@ TCP connections are identified by (source IP, source port, destination IP, desti
 
 QUIC connections have a **connection ID** that persists across IP address changes. When you switch networks, the connection seamlessly migrates — no reconnect, no disruption.
 
----
-
 ## What This Means for System Design
 
 Understanding TCP and UDP shapes real system design decisions:
@@ -178,8 +163,4 @@ Understanding TCP and UDP shapes real system design decisions:
 
 **Load balancer layer choice**: L4 load balancers (TCP level) are fast but simple — they see TCP flows, not individual HTTP requests. L7 load balancers (HTTP level) can make smarter routing decisions (path-based routing, header inspection) but are more expensive.
 
-**Timeout design**: TCP will retransmit silently for a long time before giving up (sometimes 90-120 seconds by default). For service-to-service calls in a microservices architecture, you need to set aggressive application-level timeouts (say, 2-5 seconds) — don't wait for TCP's timeout machinery.
-
-**UDP in service meshes**: Some high-performance service communication (like the gRPC-over-QUIC being adopted in some envoy proxies) uses UDP under the hood for the latency benefits. This is still evolving.
-
-In the next lesson, we'll trace what happens when you type a URL — through DNS, through TLS negotiation, to HTTP — and understand the full stack of protocols that make web communication work.
+**Timeout design**: TCP will retransmit silently for a long time before giving up. On Linux the default is about 2 minutes for a new connection and 15 minutes for an open one. For service-to-service calls in a microservices architecture, you need to set aggressive application-level timeouts (say, 2-5 seconds) — don't wait for TCP's timeout machinery.

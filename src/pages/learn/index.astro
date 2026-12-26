@@ -1,451 +1,97 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import { SITE } from '../../data/site';
-import { LEARN_TRACKS, LEARNING_PATHS } from '../../data/learnCurriculum';
-import TrackCard from '../../components/learn/TrackCard.astro';
-import LearningPathCard from '../../components/learn/LearningPathCard.astro';
 import LearnSearch from '../../components/learn/LearnSearch.astro';
-import { getCollection } from 'astro:content';
+import { TOTAL_MIND_MAP_CONCEPTS } from '../../data/interviewMindMap';
+import { LEARN_TRACK_IDS, LEARN_TRACKS, LEARNING_PATHS, LEVEL_LABELS } from '../../data/learnCurriculum';
+import { SIMULATORS } from '../../data/simulators';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getLessons, trackHref } from '../../lib/content';
 
-const allLessons = await getCollection('learn', ({ data }) => !data.draft);
-allLessons.sort((a, b) => (a.data.order || 0) - (b.data.order || 0));
-
-// Count lessons per track
-const lessonCountByTrack: Record<string, number> = {};
-allLessons.forEach((l) => {
-  lessonCountByTrack[l.data.track] = (lessonCountByTrack[l.data.track] || 0) + 1;
-});
-
-// Prepare search items
-const searchItems = allLessons.map((l) => {
-  const cleanSlug = l.slug.split('/').pop()?.replace(/^\d+-/, '') || l.slug;
-  return {
-    title: l.data.title,
-    href: `/learn/${l.data.track}/${cleanSlug}`,
-    track: l.data.track,
-    level: l.data.level,
-    concepts: l.data.concepts || [],
-    description: l.data.description,
-  };
-});
-
-const featuredLessons = allLessons.slice(0, 6);
+const lessons = await getLessons();
+const count = (track: string) => lessons.filter((l) => l.data.track === track).length;
 ---
 
 <BaseLayout
-  title={`System Design & Architecture Learning Platform — ${SITE.name}`}
-  description="Comprehensive, interactive System Design and Software Architecture platform. Master HLD, LLD, distributed systems, machine coding, and AI architecture from first principles."
+  title="Learn system design"
+  description={`${lessons.length} free lessons on system design, distributed systems, Go and Kubernetes, with ${Object.keys(SIMULATORS).length} simulators you can run in the browser.`}
 >
-  <div class="learn-hub-page">
-    <!-- Hero Section -->
-    <section class="learn-hero">
-      <div class="container">
-        <div class="hero-badge-row">
-          <span class="badge badge-cyan">SYSTEM DESIGN HUB</span>
-          <span class="badge badge-purple">{LEARN_TRACKS.length} Tracks</span>
-          <span class="badge badge-amber">8 Interactive Simulators</span>
-        </div>
+  <div class="container page">
+    <header class="page-header">
+      <h1>Learn system design</h1>
+      <p class="lead">
+        {lessons.length} lessons, from how memory works to designing for the loss of a region. Each one starts with the
+        problem and works toward the solution.
+      </p>
+    </header>
 
-        <h1 class="learn-hero-title">
-          Master System Design &amp; Software Architecture
-        </h1>
+    <LearnSearch />
 
-        <p class="learn-hero-subtitle">
-          Don't memorize static diagrams. Learn how to derive scalable, resilient, and cost-effective architectures from first principles—spanning <strong>HLD</strong>, <strong>LLD</strong>, <strong>distributed consensus</strong>, <strong>machine coding</strong>, and <strong>2026 AI-native agentic systems</strong>.
-        </p>
-
-        <div class="hero-cta-row">
-          <a href="#curriculum-tracks" class="btn btn-primary">
-            Explore {LEARN_TRACKS.length} Curriculum Tracks &darr;
-          </a>
-          <a href="/learn/interview-map/" class="btn btn-secondary">
-            Interview Mind Map &rarr;
-          </a>
-          <a href="/learn/playground/" class="btn btn-secondary">
-            Interactive Playground
-          </a>
-          <a href="#learning-paths" class="btn btn-secondary">
-            Guided Career Paths &rarr;
-          </a>
-        </div>
-
-        <!-- Search Bar Component -->
-        <div class="search-section">
-          <LearnSearch items={searchItems} />
-        </div>
-      </div>
+    <section class="section">
+      <h2>Not sure where to start?</h2>
+      <ul class="rows">
+        {
+          LEARNING_PATHS.map((path) => (
+            <li>
+              <h3 class="path-title">{path.title}</h3>
+              <p>{path.description}</p>
+              <ol class="stops">
+                {path.tracks.map((id) => (
+                  <li>
+                    <a href={trackHref(id)}>{LEARN_TRACKS[id].title}</a>
+                  </li>
+                ))}
+              </ol>
+            </li>
+          ))
+        }
+      </ul>
     </section>
 
-    <!-- Guided Learning Paths -->
-    <section id="learning-paths" class="section learning-paths-section">
-      <div class="container">
-        <div class="section-header">
-          <div>
-            <span class="badge badge-purple">STRUCTURED ROADMAPS</span>
-            <h2 class="section-title">Role-Based Guided Learning Paths</h2>
-          </div>
-        </div>
-
-        <p class="section-lead">
-          Tailored progression roadmaps designed to take you from foundational computer mechanics to Staff/Principal-level architecture defense.
-        </p>
-
-        <div class="paths-grid">
-          {LEARNING_PATHS.map((path) => (
-            <LearningPathCard path={path} />
-          ))}
-        </div>
-      </div>
-    </section>
-
-    <!-- Featured Interactive Sandbox & Interview Map Callout -->
-    <section class="section playground-banner-section">
-      <div class="container">
-        <div class="featured-tools-grid">
-          <div class="playground-banner">
-            <div class="banner-content">
-              <span class="badge badge-amber">HANDS-ON SIMULATORS</span>
-              <h2 class="banner-title">The Interactive Architecture Sandbox</h2>
-              <p class="banner-desc">
-                Test failure scenarios in your browser: inject network latency, trigger cache stampedes, rebalance consistent hash rings, and simulate consumer backpressure.
+    <section class="section">
+      <h2>All tracks</h2>
+      <ul class="rows">
+        {
+          LEARN_TRACK_IDS.map((id) => (
+            <li>
+              <h3 class="title">
+                <a href={trackHref(id)}>{LEARN_TRACKS[id].title}</a>
+              </h3>
+              <p>{LEARN_TRACKS[id].description}</p>
+              <p class="aside">
+                {count(id)} {count(id) === 1 ? 'lesson' : 'lessons'}
+                <br />
+                {LEVEL_LABELS[LEARN_TRACKS[id].level]}
               </p>
-              <div class="banner-pills">
-                <span class="pill-item">⚡ HTTP Timeout Simulator</span>
-                <span class="pill-item">💾 Cache Eviction Engine</span>
-                <span class="pill-item">🌐 Consistent Hashing Ring</span>
-                <span class="pill-item">🛑 Rate Limiter Playground</span>
-                <span class="pill-item">📬 Queue Backpressure</span>
-                <span class="pill-item">📐 Capacity Calculator</span>
-              </div>
-              <a href="/learn/playground/" class="btn btn-primary">
-                Launch All 8 Simulators &rarr;
-              </a>
-            </div>
-          </div>
-
-          <div class="playground-banner interview-map-banner">
-            <div class="banner-content">
-              <span class="badge badge-cyan">INTERACTIVE MIND MAP</span>
-              <h2 class="banner-title">Senior Backend &amp; Cloud Interview Map</h2>
-              <p class="banner-desc">
-                Navigate 5 core pillars and 40 senior-level concepts—Go internals, databases, AWS networking, Docker/K8s, and system design—with Self-Test Mode, a 30-term glossary, and mastery tracking.
-              </p>
-              <div class="banner-pills">
-                <span class="pill-item pill-cyan">Golang Internals</span>
-                <span class="pill-item pill-cyan">Databases &amp; Raft</span>
-                <span class="pill-item pill-cyan">AWS Networking</span>
-                <span class="pill-item pill-cyan">Docker &amp; K8s</span>
-                <span class="pill-item pill-cyan">System Design</span>
-              </div>
-              <a href="/learn/interview-map/" class="btn btn-primary">
-                Open Interactive Map &rarr;
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
+            </li>
+          ))
+        }
+      </ul>
     </section>
 
-    <!-- All Curriculum Tracks -->
-    <section id="curriculum-tracks" class="section tracks-section">
-      <div class="container">
-        <div class="section-header">
-          <div>
-            <span class="badge badge-cyan">FULL CURRICULUM</span>
-            <h2 class="section-title">Explore All {LEARN_TRACKS.length} Architecture Tracks</h2>
-          </div>
-        </div>
-
-        <p class="section-lead">
-          Organized by foundational layers, persistence models, high-scale resilience, object-oriented design, and advanced distributed consensus.
-        </p>
-
-        <div class="tracks-grid">
-          {LEARN_TRACKS.map((track) => (
-            <TrackCard track={track} lessonCount={lessonCountByTrack[track.id] || 0} />
-          ))}
-        </div>
-      </div>
+    <section class="section">
+      <h2>Practise</h2>
+      <ul class="rows">
+        <li>
+          <h3 class="title"><a href="/learn/playground/">Simulators</a></h3>
+          <p>Break a cache, a queue, a hash ring and a rate limiter in the browser, and see what happens.</p>
+        </li>
+        <li>
+          <h3 class="title"><a href="/learn/interview-map/">Interview map</a></h3>
+          <p>{TOTAL_MIND_MAP_CONCEPTS} backend interview questions with answers and common traps. You can hide the answers and test yourself.</p>
+        </li>
+      </ul>
     </section>
-
-    <!-- Core / Starter Lessons -->
-    {featuredLessons.length > 0 && (
-      <section class="section featured-lessons-section">
-        <div class="container">
-          <div class="section-header">
-            <div>
-              <span class="badge badge-emerald">CANONICAL LESSONS</span>
-              <h2 class="section-title">Core Deep Dives</h2>
-            </div>
-          </div>
-
-          <div class="lessons-grid">
-            {featuredLessons.map((l) => {
-              const cleanSlug = l.slug.split('/').pop()?.replace(/^\d+-/, '') || l.slug;
-              return (
-                <article class="card card-interactive lesson-preview-card">
-                  <div class="preview-header">
-                    <span class="badge badge-subtle">{l.data.track.toUpperCase()}</span>
-                    <span class="badge badge-cyan">{l.data.level.toUpperCase()}</span>
-                  </div>
-                  <h3 class="preview-title">
-                    <a href={`/learn/${l.data.track}/${cleanSlug}`}>{l.data.title}</a>
-                  </h3>
-                  {l.data.description && <p class="preview-desc">{l.data.description}</p>}
-                  <div class="preview-footer">
-                    {l.data.duration && <span class="preview-time">⏱️ {l.data.duration} mins</span>}
-                    <a href={`/learn/${l.data.track}/${cleanSlug}`} class="preview-link">
-                      Start Lesson &rarr;
-                    </a>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-    )}
   </div>
 </BaseLayout>
 
 <style>
-  .learn-hub-page {
-    padding-bottom: 5rem;
+  .path-title {
+    font-size: 1.2rem;
   }
 
-  .learn-hero {
-    padding: 3.5rem 0 2rem;
-    border-bottom: 1px solid var(--border-subtle);
-    background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08) 0%, transparent 60%);
-  }
-
-  .hero-badge-row {
+  .stops {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 1.25rem;
-  }
-
-  .learn-hero-title {
-    font-size: clamp(2.25rem, 5vw, 3.25rem);
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-    margin-bottom: 1.25rem;
-    color: var(--text-primary);
-  }
-
-  .learn-hero-subtitle {
-    font-size: clamp(1rem, 2vw, 1.2rem);
-    color: var(--text-secondary);
-    line-height: 1.65;
-    max-width: 820px;
-    margin-bottom: 2rem;
-  }
-
-  .hero-cta-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-bottom: 2.5rem;
-  }
-
-  .search-section {
-    max-width: 720px;
-  }
-
-  .section {
-    padding: 4rem 0;
-  }
-
-  .section-header {
-    margin-bottom: 0.75rem;
-  }
-
-  .section-title {
-    font-size: clamp(1.75rem, 3.5vw, 2.25rem);
-    margin: 0.5rem 0 0.5rem;
-  }
-
-  .section-lead {
-    font-size: 1.0625rem;
-    color: var(--text-secondary);
-    max-width: 720px;
-    margin-bottom: 2.5rem;
-    line-height: 1.6;
-  }
-
-  .paths-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-
-  @media (min-width: 640px) {
-    .paths-grid {
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    }
-  }
-
-  .playground-banner-section {
-    padding: 2rem 0;
-  }
-
-  .featured-tools-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-
-  @media (min-width: 900px) {
-    .featured-tools-grid {
-      grid-template-columns: 1fr 1fr;
-    }
-  }
-
-  .playground-banner {
-    display: flex;
-    flex-direction: column;
-    background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-elevated) 100%);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-lg);
-    padding: 2rem;
-    box-shadow: var(--shadow-md);
-  }
-
-  .interview-map-banner {
-    border-color: color-mix(in srgb, var(--accent-primary) 40%, var(--border-default));
-  }
-
-  .banner-content {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    align-items: flex-start;
-  }
-
-  .banner-content .btn {
-    margin-top: auto;
-  }
-
-  .pill-cyan {
-    color: var(--accent-primary);
-  }
-
-  .banner-title {
-    font-size: 1.75rem;
-    margin: 0.75rem 0 0.75rem;
-    color: var(--text-primary);
-  }
-
-  .banner-desc {
-    font-size: 1rem;
-    color: var(--text-secondary);
-    max-width: 680px;
-    line-height: 1.6;
-    margin-bottom: 1.5rem;
-  }
-
-  .banner-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 2rem;
-  }
-
-  .pill-item {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    background: var(--bg-base);
-    border: 1px solid var(--border-subtle);
-    padding: 0.25rem 0.6rem;
-    border-radius: var(--radius-sm);
-    color: var(--accent-amber);
-  }
-
-  .tracks-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-
-  @media (min-width: 640px) {
-    .tracks-grid {
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    }
-  }
-
-  .lessons-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-
-  @media (min-width: 640px) {
-    .lessons-grid {
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    }
-  }
-
-  .lesson-preview-card {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    padding: 1.5rem;
-  }
-
-  .preview-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.75rem;
-  }
-
-  .preview-title {
-    font-size: 1.15rem;
-    font-weight: 600;
-    margin: 0 0 0.6rem 0;
-  }
-
-  .preview-title a {
-    color: var(--text-primary);
-    text-decoration: none;
-    transition: color var(--transition-fast);
-  }
-
-  .preview-title a:hover {
-    color: var(--accent-primary);
-  }
-
-  .preview-desc {
-    font-size: 0.875rem;
-    color: var(--text-secondary);
-    line-height: 1.55;
-    margin-bottom: 1.25rem;
-    flex: 1;
-  }
-
-  .preview-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--border-subtle);
-    font-size: 0.8125rem;
-  }
-
-  .preview-time {
-    color: var(--text-muted);
-    font-family: var(--font-mono);
-  }
-
-  .preview-link {
-    color: var(--accent-primary);
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .preview-link:hover {
-    text-decoration: underline;
+    gap: 0.2rem 1.3rem;
+    list-style-position: inside;
   }
 </style>

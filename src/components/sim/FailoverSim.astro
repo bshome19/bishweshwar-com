@@ -1,0 +1,14 @@
+---
+import FailoverDemo from './FailoverDemo.astro';
+import Sim from './Sim.astro';
+
+const { level } = Astro.props as { level?: 2 | 3 };
+---
+
+<Sim sim="failover" level={level}>
+  <Fragment slot="intro">
+    Four servers share a limit of 8 requests a second through Redis, and 12 arrive. Take Redis down and see what each server
+    does.
+  </Fragment>
+  <FailoverDemo />
+</Sim>

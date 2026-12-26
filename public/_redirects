@@ -1,3 +1,6 @@
-/sitemap /sitemap.xml 301
+/sitemap /sitemap-index.xml 301
+/sitemap.xml /sitemap-index.xml 301
 /interview-prep /learn/interview-map/ 301
 /interview-prep/ /learn/interview-map/ 301
+/blog/28-million-decisions-per-second-rate-limiter /blog/building-rateshield/ 301
+/blog/28-million-decisions-per-second-rate-limiter/ /blog/building-rateshield/ 301

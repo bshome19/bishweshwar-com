@@ -1,0 +1,18 @@
+---
+interface Props {
+  id: string;
+  name: string;
+  label: string;
+  options: Record<string, string>;
+  value?: string;
+}
+
+const { id, name, label, options, value } = Astro.props;
+---
+
+<div class="field">
+  <label for={id}>{label}</label>
+  <select id={id} name={name}>
+    {Object.entries(options).map(([key, text]) => <option value={key} selected={key === value}>{text}</option>)}
+  </select>
+</div>

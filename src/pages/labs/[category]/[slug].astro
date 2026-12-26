@@ -1,40 +1,36 @@
 ---
+import { render } from 'astro:content';
+import FailoverSim from '../../../components/sim/FailoverSim.astro';
+import QuantumLab from '../../../components/sim/QuantumLab.astro';
+import RateLimitSim from '../../../components/sim/RateLimitSim.astro';
+import { LAB_CATEGORIES } from '../../../data/labs';
 import ArticleLayout from '../../../layouts/ArticleLayout.astro';
-import QuantumSimulator from '../../../components/QuantumSimulator.astro';
-import RateLimiterBenchmark from '../../../components/RateLimiterBenchmark.astro';
-import { getCollection } from 'astro:content';
+import { getLabs, labSlug } from '../../../lib/content';
 
 export async function getStaticPaths() {
-  const allLabs = await getCollection('labs');
-
-  return allLabs.map((lab) => {
-    const slug = lab.slug.split('/').pop();
-    return {
-      params: {
-        category: lab.data.category,
-        slug: slug,
-      },
-      props: { lab },
-    };
-  });
+  return (await getLabs()).map((lab) => ({ params: { category: lab.data.category, slug: labSlug(lab) }, props: { lab } }));
 }
 
 const { lab } = Astro.props;
-const { Content } = await lab.render();
-const cleanSlug = lab.slug.split('/').pop();
+const { title, description, category, technologies, github, simulator } = lab.data;
+const { Content, headings } = await render(lab);
+const trail = [
+  { name: 'Labs', href: '/labs/' },
+  { name: LAB_CATEGORIES[category].title, href: `/labs/${category}/` },
+];
 ---
 
-<ArticleLayout
-  title={lab.data.title}
-  description={lab.data.description}
-  category={lab.data.category}
-  tags={lab.data.technologies}
-  section="Labs"
-  sectionHref={`/labs/${lab.data.category}`}
->
-  <!-- Optional Interactive Simulators based on lab slug -->
-  {cleanSlug === 'qga-knapsack' && <QuantumSimulator />}
-  {cleanSlug === 'rateshield-engine' && <RateLimiterBenchmark />}
-
+<ArticleLayout {title} {description} {trail} {headings}>
+  <Fragment slot="meta">
+    <p>
+      Uses {technologies.join(', ')}.
+      {github && <a href={github}>Code on GitHub</a>}
+    </p>
+  </Fragment>
+  <div slot="before">
+    {simulator === 'failover' && <FailoverSim />}
+    {simulator === 'rate-limiter' && <RateLimitSim />}
+    {simulator === 'quantum' && <QuantumLab />}
+  </div>
   <Content />
 </ArticleLayout>

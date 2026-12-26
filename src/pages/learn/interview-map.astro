@@ -1,40 +1,24 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
 import InterviewMindMap from '../../components/learn/InterviewMindMap.astro';
+import { INTERVIEW_MIND_MAP_PILLARS, TOTAL_MIND_MAP_CONCEPTS } from '../../data/interviewMindMap';
 import { SITE } from '../../data/site';
-import {
-  INTERVIEW_MIND_MAP_PILLARS,
-  TOTAL_MIND_MAP_CONCEPTS,
-} from '../../data/interviewMindMap';
+import BaseLayout from '../../layouts/BaseLayout.astro';
 
-const pageTitle = `Senior Backend & Cloud Systems Interview Map — ${SITE.name}`;
-const pageDescription =
-  'Interactive Senior Backend and Cloud Systems mind map covering Golang internals, databases, AWS networking, Docker and Kubernetes, and system design across 5 pillars and 40 concepts with self-test mode and glossary.';
-const pageUrl = new URL('/learn/interview-map/', SITE.url).href;
+const description = `${TOTAL_MIND_MAP_CONCEPTS} backend and cloud interview topics on one map, each with a question, an answer and a common mistake.`;
 
-const learningResourceSchema = {
+const schema = {
   '@context': 'https://schema.org',
   '@type': 'LearningResource',
-  name: 'Senior Backend & Cloud Systems Interview Preparation Mind Map',
-  description: pageDescription,
-  url: pageUrl,
-  learningResourceType: 'Interactive Mind Map',
-  educationalLevel: 'Senior',
+  name: 'Interview map',
+  description,
+  url: `${SITE.url}/learn/interview-map/`,
+  learningResourceType: 'Mind map',
   teaches: INTERVIEW_MIND_MAP_PILLARS.map((p) => p.title),
-  numberOfItems: TOTAL_MIND_MAP_CONCEPTS,
-  author: {
-    '@type': 'Person',
-    name: SITE.name,
-    url: SITE.url,
-  },
-  isPartOf: {
-    '@type': 'WebSite',
-    '@id': `${SITE.url}/#website`,
-  },
+  author: { '@id': `${SITE.url}/#person` },
+  isPartOf: { '@id': `${SITE.url}/#website` },
 };
 ---
 
-<BaseLayout title={pageTitle} description={pageDescription} canonical={pageUrl}>
-  <script type="application/ld+json" set:html={JSON.stringify(learningResourceSchema)} />
+<BaseLayout title="Interview map" description={description} schema={[schema]}>
   <InterviewMindMap />
 </BaseLayout>

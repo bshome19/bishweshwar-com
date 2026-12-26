@@ -1,78 +1,66 @@
 ---
-title: "AI Agents for MR Diff Coverage & Automated Unit Testing"
-description: "Designing autonomous LLM-powered developer productivity workflows that analyze merge request diffs, detect uncovered execution paths, and synthesize robust unit tests."
+title: "Generating tests for the lines nobody tested"
+description: "How to give a language model a small, checkable job: write unit tests for the untested lines of one change."
 category: "ai"
-status: "active"
-technologies: ["AI Agents", "LLMs", "GitLab CI/CD", "AST Parsing", "Go Testing", "Python"]
-github: "https://github.com/bshome19"
-featured: false
+technologies: ["Language models", "Go coverage profiles", "CI"]
 order: 5
 ---
 
-## 1. Overview
+At F5 I built a merge request workflow that finds changed lines without test coverage and generates unit tests for them. That code belongs to F5. This page explains the general approach, with none of their details.
 
-Maintaining high code quality across large microservice architectures requires comprehensive unit testing. However, manual test authoring often lags feature delivery, resulting in coverage regressions when new code paths are introduced in merge requests.
+## Why look at the change only
 
-During my work as SDE III at F5 Networks, I engineered **AI agent workflows** that analyze Git merge request (MR) diffs, identify uncovered changed lines, and generate targeted, compilable unit tests — pushing repo test coverage beyond **90%+**.
+A repository with 85% coverage can accept a change that has no tests at all, and the total hardly moves. The useful question is smaller: of the lines this change touches, which ones does no test run?
 
----
+It also makes a better task for a model. "Improve our tests" has no end. "Write a test that reaches lines 40 to 46 of this function" is either done or not.
 
-## 2. The Problem: The Coverage Regression Gap
-
-Traditional CI pipelines run blanket coverage tools like `go test -coverprofile`. While these detect the global coverage percentage, they have major limitations:
-- A large existing test suite can mask that 100% of newly added lines in an MR have 0% coverage.
-- Developers lack immediate actionable feedback showing exactly *which* branches were missed.
-- Writing extensive mock setups and edge-case assertions is time-consuming.
-
----
-
-## 3. Architecture of the Diff-Coverage Agent
+## The steps
 
 ```
-            GitLab / GitHub Pull Request
-                         │
-                         ▼
-        ┌──────────────────────────────────┐
-        │   MR Diff Extractor & AST Parser │
-        │   (Filters only modified lines)  │
-        └────────────────┬─────────────────┘
-                         │
-                         ▼
-        ┌──────────────────────────────────┐
-        │   LCOV Coverage Correlator       │
-        │   (Matches diff with coverage)   │
-        └────────────────┬─────────────────┘
-                         │
-              Uncovered Modified Lines
-                         │
-                         ▼
-        ┌──────────────────────────────────┐
-        │    Context-Enriched AI Agent     │
-        │   (Injects AST, types, fixtures) │
-        └────────────────┬─────────────────┘
-                         │
-                         ▼
-        ┌──────────────────────────────────┐
-        │    Automated Test Compilation    │
-        │   (`go test` verification loop)  │
-        └────────────────┬─────────────────┘
-                         │
-                         ▼
-            Generated Unit Test PR / Patch
+  changed lines          coverage report
+  (git diff)             (go test -coverprofile)
+        │                       │
+        └───────────┬───────────┘
+                    ▼
+        changed lines without coverage
+                    │
+                    ▼
+     model writes a test, given the function,
+     its types and an existing test as an example
+                    │
+                    ▼
+   does it compile, pass, and reach the lines? ── no ──▶ try again
+                    │ yes                               (a few times)
+                    ▼
+            suggest it to the author
 ```
 
----
+Only one of these steps uses a model. The others are ordinary programs that give the same answer every time.
 
-## 4. Key Agentic Workflow Components
+## Finding the lines
 
-1. **Diff AST Slicing**: Rather than sending the entire repository into the LLM context window, the tool parses the Abstract Syntax Tree (AST) around the modified functions to provide precise call-graph context.
-2. **Deterministic Mock Generation**: Synthesizes interface mocks matching project conventions (e.g. `mockgen` or test doubles).
-3. **Compilation & Self-Correction Loop**: The agent runs the generated test in an isolated Docker container. If compilation fails or assertions fail, the error output is fed back into the agent to refine the test before submitting a suggested commit.
+Go writes coverage as blocks of lines with a count:
 
----
+```
+example.com/shop/cart.go:40.2,46.3 3 0
+```
 
-## 5. Outcomes
+This block runs from line 40 to 46 and holds 3 statements, which ran 0 times. Compare that with the line numbers in the diff, and you have the list. Pass `-coverpkg=./...`, or lines that are tested from another package will look untested.
 
-- Elevated test coverage to **90%+ across multiple core services**.
-- Eliminated coverage regressions on newly merged features.
-- Reduced developer time spent writing boilerplate table-driven tests by over 60%.
+## Check, do not trust
+
+A generated test can look convincing and be useless. Before a person sees one, it should pass these checks:
+
+- It compiles, and `go vet` has no complaints.
+- It passes several times in a row with the race detector on.
+- It reaches the lines it was written for. Run coverage again to find out.
+- It fails when the code is wrong. Change a condition in the function and see whether the test notices.
+
+The last check matters most. A model asked for coverage will happily call a function and assert nothing.
+
+## Limits to set
+
+- **A few attempts, then stop.** If it has not worked after three tries, a person should look. The code may be hard to test for a good reason.
+- **Tests only.** The workflow may not change the code under test. Otherwise it can make a test pass by changing what the program does.
+- **No access to secrets.** The generated code runs in CI, and the code it is based on may come from anyone. Run it without credentials or network access.
+- **The author decides.** The tests are a suggestion on the merge request. If existing behaviour is wrong, a generated test will faithfully lock in the bug.

@@ -1,20 +1,14 @@
 ---
 id: lld-solid-principles
-title: "SOLID Principles: Why Your Code Breaks When You Change It"
+title: "SOLID principles"
+description: "Five design rules, each explained through the bug or the pain it prevents."
 track: lld
-module: design-principles
 level: intermediate
-duration: 25
 prerequisites: [lld-framework]
 concepts: [solid, single-responsibility, open-closed, liskov-substitution, interface-segregation, dependency-inversion]
-tags: [intermediate, lld, solid, design-principles, object-oriented]
-interactive:
-  type: solid-refactor
-  enabled: true
+tags: [lld, solid, design-principles, object-oriented]
 order: 2
 ---
-
-# SOLID Principles: Why Your Code Breaks When You Change It
 
 SOLID principles have a reputation problem. They're taught as abstract rules to memorize, which makes them feel academic and disconnected from real coding.
 
@@ -27,8 +21,6 @@ But each SOLID principle is actually an answer to a specific, painful question:
 - **D**: "Why can't I test this class without a real database?"
 
 Each principle identifies a specific design mistake and prescribes the fix. Let's see each one through the problem it solves.
-
----
 
 ## S — Single Responsibility Principle
 
@@ -102,8 +94,6 @@ Now changing email validation doesn't touch the database code. Changing the welc
 
 **The judgment call**: SRP doesn't mean every class has one method. It means every class has one *responsibility* — one cohesive set of related behaviors. A `UserRepository` might have `save`, `find_by_id`, `find_by_email`, and `delete` — those are all part of the single responsibility of persisting user data.
 
----
-
 ## O — Open/Closed Principle
 
 **"Software entities should be open for extension, but closed for modification."**
@@ -157,8 +147,6 @@ class NotificationService:
 ```
 
 Adding a new channel (say, WhatsApp) means creating a new `WhatsAppChannel` class and registering it. `NotificationService` doesn't change. Existing channels aren't affected.
-
----
 
 ## L — Liskov Substitution Principle
 
@@ -229,8 +217,6 @@ class Square(Shape):
 
 **The practical test**: If your subclass overrides a method and changes its behavior in a way that breaks callers' expectations, you're violating LSP. The fix is usually: don't use inheritance here.
 
----
-
 ## I — Interface Segregation Principle
 
 **"Clients should not be forced to depend on interfaces they do not use."**
@@ -276,8 +262,6 @@ class ReadOnlyCache(Readable):
 ```
 
 Now the read-only service depends on `Readable` — a tiny interface with one method. Changes to the admin interface don't affect it.
-
----
 
 ## D — Dependency Inversion Principle
 
@@ -332,8 +316,6 @@ class OrderService:  # High-level, depends only on abstraction
 ```
 
 Now `OrderService` is testable without a database. And switching from MySQL to PostgreSQL means writing a new `PostgresOrderRepository` — `OrderService` doesn't change.
-
----
 
 ## When SOLID Is Too Much
 

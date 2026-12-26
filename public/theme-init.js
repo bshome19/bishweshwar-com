@@ -1,10 +1,11 @@
+// Runs before the first paint, so the page never flashes in the wrong theme.
 (() => {
+  let saved = null;
   try {
-    const saved = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const theme = saved || (prefersDark ? 'dark' : 'light');
-    document.documentElement.setAttribute('data-theme', theme);
+    saved = localStorage.getItem('theme');
   } catch {
-    document.documentElement.setAttribute('data-theme', 'dark');
+    // Storage can be blocked. The system setting still works.
   }
+  const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
 })();

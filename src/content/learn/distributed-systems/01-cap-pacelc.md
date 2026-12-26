@@ -1,22 +1,17 @@
 ---
 id: distributed-systems-cap-pacelc
-title: "The Hard Problems of Distributed Systems"
+title: "CAP, PACELC and the limits of consistency"
+description: "What a system must give up when its network splits, and what consistency costs when nothing is broken."
 track: distributed-systems
-module: consistency-and-availability
 level: intermediate
-duration: 28
 prerequisites: [databases-sharding-consistent-hashing]
 concepts: [cap-theorem, consistency, availability, partition-tolerance, pacelc, linearizability, eventual-consistency]
-tags: [intermediate, distributed-systems, cap, consistency, availability]
-interactive:
-  type: cap-theorem
-  enabled: true
+tags: [distributed-systems, cap, consistency, availability]
+simulator: tradeoffs
 order: 1
 ---
 
-# The Hard Problems of Distributed Systems
-
-In 1996, a programmer named Peter Deutsch wrote a list of assumptions that programmers new to distributed computing make. He called them the "Fallacies of Distributed Computing." They were:
+In the 1990s, L. Peter Deutsch and colleagues at Sun Microsystems collected the assumptions that programmers new to distributed computing make. The list became known as the "Fallacies of Distributed Computing":
 
 1. The network is reliable.
 2. Latency is zero.
@@ -36,8 +31,6 @@ When you're writing a single-process program, this is trivially true. You have v
 Add a second machine, and you've lost this. You now have two machines that each have their own view of reality, connected by a network that is unreliable, has non-zero latency, and occasionally partitions entirely. Keeping their views consistent is not just an implementation challenge — it runs into mathematical limits.
 
 This lesson is about those limits, and what they mean for building real systems.
-
----
 
 ## The Problem: Three Things You Want, Two You Can Have
 
@@ -61,8 +54,6 @@ You have a choice: **return Node B's stale value anyway** (available but inconsi
 
 This is the core tension. The **CAP theorem**, formalized by Eric Brewer in 2000 and later proved by Gilbert and Lynch, states that in the presence of a network partition, you cannot have both Consistency and Availability simultaneously. You must choose one.
 
----
-
 ## Understanding the Three Terms
 
 The CAP theorem is simultaneously famous, important, and commonly misunderstood. The misunderstanding usually comes from not being precise about what each term means.
@@ -71,13 +62,11 @@ The CAP theorem is simultaneously famous, important, and commonly misunderstood.
 
 This is *not* the same as the C in ACID (which is about data integrity constraints like foreign keys). These are different "consistency" concepts with the same word, which causes enormous confusion.
 
-**Availability (in CAP)**: Every request receives a response (not necessarily the most recent write). The system doesn't reject requests. It might return stale data, but it returns *something*.
+**Availability (in CAP)**: Every request to a working node receives a response (not necessarily the most recent write). The system doesn't reject requests. It might return stale data, but it returns *something*.
 
 **Partition Tolerance**: The system continues operating even if some network messages are dropped or delayed. This is *not really a choice* — network partitions happen in all real distributed systems. You cannot opt out. Therefore, partition tolerance is assumed, and the real choice is between Consistency and Availability during a partition.
 
 So CAP is really: **in the presence of a network partition, choose Consistency or Availability**.
-
----
 
 ## What "Choosing Consistency" Looks Like
 
@@ -85,13 +74,11 @@ A system that prioritizes consistency during a partition will refuse to serve re
 
 Imagine you're a bank. You have two datacenters, East and West, each with a copy of account balances. The network connection between them goes down.
 
-A consistency-favoring system says: **I cannot verify that my data is current**. If I serve reads, I might tell you your balance is $1000 when a transfer that happened 10 seconds ago should have made it $500. That's a problem. So I will refuse to serve requests until connectivity is restored.
+A consistency-favoring system says: **I cannot verify that my data is current**. If I serve reads, I might tell you your balance is \$1000 when a transfer that happened 10 seconds ago should have made it \$500. That's a problem. So I will refuse to serve requests until connectivity is restored.
 
 Users see an error. That's painful. But the alternative — potentially telling users wrong balances — is worse for a bank.
 
 Systems that favor consistency: traditional relational databases (when properly configured), Google Spanner, ZooKeeper, etcd.
-
----
 
 ## What "Choosing Availability" Looks Like
 
@@ -104,8 +91,6 @@ An availability-favoring system says: **I'll continue serving tweets from my loc
 That's a reasonable trade-off for Twitter. The alternative — refusing to serve any tweets because you can't guarantee consistency — would mean Twitter is effectively down for everyone. That's far worse.
 
 Systems that favor availability: Cassandra, DynamoDB, CouchDB, most DNS.
-
----
 
 ## The Problem with CAP: The Real World Is More Nuanced
 
@@ -121,8 +106,6 @@ The CAP theorem, as commonly presented, makes it sound like you pick a "camp" �
 - **Eventual consistency**: Given no new updates, all replicas will eventually converge. The weakest guarantee, but very cheap.
 
 Most real-world systems aren't "CP" or "AP" — they choose different consistency levels for different operations.
-
----
 
 ## PACELC: The Better Mental Model
 
@@ -141,15 +124,13 @@ The "Else" part is crucial. It adds the insight that even when there's no partit
 Step 3 requires waiting for a network round-trip to every node. That's latency added to every single write. You're paying for consistency in milliseconds.
 
 **The PACELC framing**:
-- **PA/EL** (Partition: Availability; Else: Latency): Choose availability during partitions, and accept higher latency for consistency in normal operation. Cassandra (configurable), DynamoDB.
+- **PA/EL** (Partition: Availability; Else: Latency): Choose availability during partitions, and faster answers over consistency the rest of the time. Cassandra and DynamoDB with their default settings.
 - **PC/EC** (Partition: Consistency; Else: Consistency): Prioritize consistency both during partitions and in normal operation. Higher latency but always correct. Google Spanner, traditional relational databases.
 - **PA/EC** (Partition: Availability; Else: Consistency): Choose availability during partitions, but in normal operation pay for consistency. Some systems offer this.
 
 Most real distributed systems with tunable consistency (like Cassandra) let you pick per-operation: "I want this read to be strongly consistent" vs "I'm okay with eventual consistency for this one."
 
----
-
-## The Two-General Problem: Why Perfect Consistency Is Sometimes Impossible
+## The Two Generals Problem: Why Perfect Consistency Is Sometimes Impossible
 
 Here's a beautiful theoretical result that shows some consistency problems have no solution.
 
@@ -163,11 +144,9 @@ So A sends a confirmation of the confirmation. But now A doesn't know if *that* 
 
 This regress is infinite. **No matter how many acknowledgments are exchanged over an unreliable channel, neither party can be certain the other has committed.** The only way to achieve certainty is a reliable communication channel — which we assumed doesn't exist.
 
-This is directly analogous to distributed databases. A two-phase commit (2PC) — a common protocol for distributed transactions — faces this exact problem. The coordinator sends "prepare to commit" to all nodes. Nodes say "ready." Coordinator sends "commit." But if the coordinator crashes after some nodes committed and before others did, you're stuck. Some nodes committed, some didn't, and you can't be sure which.
+Distributed databases meet a relative of this problem. Take two-phase commit (2PC), a common protocol for distributed transactions. The coordinator sends "prepare to commit" to all nodes. Nodes say "ready." Coordinator sends "commit." But if the coordinator crashes after the nodes said "ready", they are stuck. They promised to commit, so they can't give up, and they don't know whether they should go ahead. They hold their locks until the coordinator returns.
 
-**The practical implication**: Distributed transactions that require all-or-nothing across multiple nodes are either slow (they require coordination with multiple round-trips) or potentially stuck (if a participant crashes at the wrong moment). This is a fundamental limit, not an implementation bug.
-
----
+**The practical implication**: Distributed transactions that require all-or-nothing across multiple nodes are either slow (they require coordination with multiple round-trips) or potentially stuck (if a participant crashes at the wrong moment). Databases such as Spanner reduce the risk by replicating the coordinator with a consensus protocol, the topic of the next lesson.
 
 ## What This Means Practically
 
@@ -175,15 +154,13 @@ When you're designing a distributed system, the question isn't "which consistenc
 
 **Reads that can be slightly stale**: Use eventual consistency. Serve reads from the nearest replica without any coordination. Fast, cheap. If a user's friend count is off by 1 for 2 seconds, that's acceptable.
 
-**Reads that must be accurate**: Use a quorum read — require that a majority of replicas agree before returning a result. Slower, but correct.
+**Reads that must be current**: Read from the leader, or use quorums: write to a majority and read from a majority, so the two always overlap. Slower, but you see the latest write.
 
 **Writes that must be atomic**: Pay for coordination (2PC or consensus protocol like Raft). Slow, complex, but correct.
 
 **Writes that can be concurrent and resolved later**: Use CRDTs (Conflict-free Replicated Data Types) — data structures that can be merged without coordination, like counters or sets. Fast, cheap, but only works for specific data types.
 
 Most large-scale systems are built with different consistency requirements for different parts. The shopping cart (eventual consistency is fine if it's a bit stale). The payment system (strong consistency, every time). The recommendation engine (eventual consistency is completely fine). The inventory count when clicking "buy" (strong consistency, or you oversell).
-
----
 
 ## The Mindset Shift
 
@@ -192,5 +169,3 @@ The hardest mental shift when working with distributed systems isn't learning th
 A social media "like count" that's off by a few for a second? Nobody cares. Your bank account balance being off by any amount, for any duration? Catastrophic.
 
 This is why understanding the actual semantics of your operations matters as much as understanding the technology. The right consistency level is a product decision as much as a technical one.
-
-In the next lesson, we'll look at consensus protocols — how a cluster of machines can agree on anything despite unreliable networks and crashing nodes. Spoiler: it's one of the hardest problems in distributed systems, and the algorithms (Raft, Paxos) are elegant precisely because of how carefully they handle failure.

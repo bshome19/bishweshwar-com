@@ -1,24 +1,18 @@
 ---
 id: kubernetes-architecture-production-triage
-title: "Kubernetes Architecture, Probes, OOM/CFS Throttling, and Zero-Downtime Rollouts"
-description: "Understand the Kubernetes control plane and worker nodes, choose the right workload type, avoid Liveness probe restart storms, fix Exit Code 137 and CFS throttling, and eliminate deploy 502s."
+title: "Kubernetes in production"
+description: "The control plane, probes that do not cause outages, memory kills, CPU throttling and rollouts without errors."
 track: containers-kubernetes
-module: kubernetes-operations
 level: advanced
-duration: 28
 prerequisites: [docker-internals-multistage-builds]
 concepts: [kubernetes, etcd, raft, statefulset, daemonset, networkpolicy, gateway-api, probes, oomkilled, cfs-throttling, pdb, prestop]
-tags: [advanced, kubernetes, eks, probes, oom, zero-downtime, triage]
+tags: [kubernetes, eks, probes, oom, zero-downtime, triage]
 order: 2
 ---
-
-# Kubernetes Architecture, Probes, `OOMKilled`, CFS Throttling, and Zero-Downtime Rollouts
 
 Kubernetes looks intimidating until you reduce it to one sentence: **a set of controllers continuously reconciling actual cluster state toward your declarative desired state.**
 
 Every production incident—from restart storms to mysterious deploy 502s—traces back to violating a handful of invariants inside that reconciliation loop.
-
----
 
 ## Control Plane vs. Worker Nodes
 
@@ -33,22 +27,18 @@ Every production incident—from restart storms to mysterious deploy 502s—trac
 
 - **`kubelet`:** node agent watching pod specs assigned to its node and asking the container runtime to start/stop containers and run probes.
 - **`containerd`:** OCI container runtime that pulls images and manages Linux namespaces/cgroups.
-- **`kube-proxy`:** maintains Service virtual IP routing rules via `iptables`, `IPVS`, or `eBPF` (in modern CNIs like Cilium).
-
----
+- **`kube-proxy`:** maintains Service virtual IP routing rules with `iptables` or `nftables`. Some network plugins, such as Cilium, replace it with eBPF programs.
 
 ## Choosing the Right Workload Type & Network Boundaries
 
 - **Deployment:** stateless APIs and workers. Interchangeable pods, rolling updates, and horizontal autoscaling.
 - **StatefulSet:** databases, Raft clusters, and Kafka brokers. Provides ordered startup/shutdown, stable DNS identities (`db-0`, `db-1`), and dedicated `PersistentVolumeClaims` (PVCs) that follow each pod across reschedules. Running a database as a Deployment invites split-brain mounts and data loss.
-- **DaemonSet:** guarantees **exactly one pod per worker node**. Ideal for log shippers, metric collectors, CNI plugins, and node-level IDS/firewall agents.
+- **DaemonSet:** runs **one pod on every matching node**. Ideal for log shippers, metric collectors, CNI plugins, and node-level IDS/firewall agents.
 
 ### NetworkPolicy & Gateway API
 
 - By default in Kubernetes, **every pod can talk to every other pod** (flat network). Apply a **default-deny `NetworkPolicy`** per namespace and explicitly allow only required ingress/egress paths (defense in depth).
 - For north-south HTTP/gRPC traffic, prefer the **Gateway API** over legacy `Ingress`: it separates cluster-operator infrastructure (`GatewayClass`/`Gateway`) from application-team routing (`HTTPRoute`/`GRPCRoute`) with standardized canary weights and header matching instead of fragile vendor annotations.
-
----
 
 ## Startup, Liveness, and Readiness Probes
 
@@ -69,8 +59,6 @@ Think through what happens during a 5-second database blip:
 
 Keep **Liveness** strictly local (is the HTTP loop alive and deadlock-free?). Put dependency checks—if needed—in **Readiness** so unhealthy pods stop receiving traffic while surviving long enough to recover automatically.
 
----
-
 ## Requests, Limits, `OOMKilled` (Exit 137), and CFS Throttling
 
 - **`requests`:** guaranteed floor used by `kube-scheduler` for placement.
@@ -78,20 +66,19 @@ Keep **Liveness** strictly local (is the HTTP loop alive and deadlock-free?). Pu
 
 ### Memory Limit → `OOMKilled` (Exit Code 137)
 
-Exit Code `137 = 128 + 9 (SIGKILL)`. When a container's RSS hits `limits.memory`, the Linux kernel immediately kills it—no graceful shutdown, no stack trace. For Go services, set **`GOMEMLIMIT` to ~85% of `limits.memory`** so the GC reclaims memory before the kernel intervenes.
+Exit Code `137 = 128 + 9 (SIGKILL)`. When a container reaches `limits.memory` and the kernel can't free enough, it kills a process in the container—no graceful shutdown, no stack trace. For Go services, set **`GOMEMLIMIT` to ~85% of `limits.memory`** so the GC reclaims memory before the kernel intervenes.
 
 ### CPU Limit → Linux CFS Throttling
 
-Have you ever seen p99 latency spike to 800 ms while **average node CPU sits at 30%**? That's the **Linux Completely Fair Scheduler (CFS)** enforcing `limits.cpu`.
+Have you ever seen p99 latency spike to 800 ms while **average node CPU sits at 30%**? That's the Linux scheduler enforcing `limits.cpu`. The feature is called **CFS bandwidth control**, a name that stayed when newer kernels replaced the CFS scheduler itself.
 
 Suppose a pod has `limits.cpu: 500m` (50 ms of CPU quota per 100 ms CFS period). If 4 goroutines run in parallel for 12.5 ms each, the pod burns its entire 50 ms budget in the first **12.5 ms**—and the kernel **freezes the container for the remaining 87.5 ms** of the period. Request latency explodes even though the node has plenty of idle CPU.
 
 Mitigations:
 - Inspect `container_cpu_cfs_throttled_periods_total` in Prometheus alongside p99 latency.
+- Build with Go 1.25 or later, which sets `GOMAXPROCS` from the container's CPU limit. Older versions start a thread for every core of the node and use up the quota faster.
 - Set `requests.cpu` accurately for scheduling/bin-packing and size (or carefully evaluate removing) tight `limits.cpu` for latency-sensitive stateless Go APIs.
 - Autoscale horizontally with **HPA** (CPU/RAM) or **KEDA** (Kafka consumer lag, queue depth).
-
----
 
 ## Eliminating Deploy `502 Bad Gateway` Errors (Zero-Downtime Rollouts)
 
@@ -119,17 +106,15 @@ spec:
         - name: api
           lifecycle:
             preStop:
-              exec:
-                command: ["sh", "-c", "sleep 5"]
+              sleep:
+                seconds: 5
 ```
 
 Pair the manifest with:
-1. **`lifecycle.preStop` sleep (5s)** *(for `distroless` images with no shell, handle a 5-second sleep inside the Go `SIGTERM` handler *before* calling `srv.Shutdown(ctx)` while returning non-ready on `/readyz`!)*
+1. **`lifecycle.preStop` sleep (5s)**, which delays `SIGTERM` while the load balancer catches up. Kubernetes does the waiting, so this works without a shell in the image. On clusters older than 1.30, sleep in the Go signal handler before calling `srv.Shutdown(ctx)`.
 2. **`RollingUpdate` with `maxUnavailable: 0`** so capacity never dips during rollouts.
 3. **`PodDisruptionBudget` (`minAvailable` / `maxUnavailable`)** to protect availability during node drains and cluster upgrades.
-4. **`terminationGracePeriodSeconds` > `preStop` sleep + Go `srv.Shutdown(ctx)` timeout** so Kubernetes never sends `SIGKILL` mid-drain.
-
----
+4. **`terminationGracePeriodSeconds` > `preStop` sleep + Go `srv.Shutdown(ctx)` timeout** so Kubernetes doesn't send `SIGKILL` mid-drain.
 
 ## Production Triage Sequence
 
@@ -140,8 +125,6 @@ When something breaks in K8s, move methodically from cluster state down to runti
 3. **Resource ceilings:** check pod RSS vs. `limits.memory` and `container_cpu_cfs_throttled_periods_total`.
 4. **Runtime profiling:** capture Go `pprof` heap/CPU/goroutine dumps via an internal debug port.
 5. **Wire proof:** use `tcpdump` / Wireshark (`tcp.analysis.retransmission`, `tcp.flags.reset == 1`, `dns.flags.rcode != 0`) to separate network drops from application latency.
-
----
 
 ## Summary Checklist
 

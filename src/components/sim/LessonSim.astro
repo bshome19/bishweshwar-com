@@ -1,0 +1,29 @@
+---
+import type { SimulatorId } from '../../data/simulators';
+import CacheSim from './CacheSim.astro';
+import CapacitySim from './CapacitySim.astro';
+import FailoverSim from './FailoverSim.astro';
+import HashingSim from './HashingSim.astro';
+import LruSim from './LruSim.astro';
+import QueueSim from './QueueSim.astro';
+import RateLimitSim from './RateLimitSim.astro';
+import RetrySim from './RetrySim.astro';
+import TradeoffSim from './TradeoffSim.astro';
+
+interface Props {
+  sim: SimulatorId;
+}
+
+// Written as branches, because Astro ships the scripts of every component a dynamic lookup could reach.
+const { sim } = Astro.props;
+---
+
+{sim === 'http-retries' && <RetrySim />}
+{sim === 'cache' && <CacheSim />}
+{sim === 'consistent-hashing' && <HashingSim />}
+{sim === 'rate-limiter' && <RateLimitSim />}
+{sim === 'failover' && <FailoverSim />}
+{sim === 'queue-backpressure' && <QueueSim />}
+{sim === 'lru-cache' && <LruSim />}
+{sim === 'capacity' && <CapacitySim />}
+{sim === 'tradeoffs' && <TradeoffSim />}

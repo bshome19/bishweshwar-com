@@ -1,141 +1,102 @@
 ---
-import {
-  INTERVIEW_MIND_MAP_PILLARS,
-  TOTAL_MIND_MAP_CONCEPTS,
-} from '../../data/interviewMindMap';
+import { INTERVIEW_MIND_MAP_PILLARS, TOTAL_MIND_MAP_CONCEPTS } from '../../data/interviewMindMap';
 import '../../styles/mindmap.css';
 ---
 
-<section class="mm-shell" id="interview-mind-map" aria-label="Interactive Backend and Cloud Systems Interview Mind Map">
-  <!-- Top Toolbar -->
+<section class="mm-shell" id="interview-mind-map" aria-labelledby="mm-title">
   <div class="mm-top-bar">
-    <div class="mm-brand">
-      <div class="mm-brand-icon" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-        </svg>
-      </div>
-      <div class="mm-brand-text">
-        <h1 class="mm-brand-title">Senior Backend &amp; Cloud Systems — Interview Map</h1>
-        <p class="mm-brand-subtitle">
-          Interactive Architecture &amp; Systems Mastery Map &bull; {INTERVIEW_MIND_MAP_PILLARS.length} Pillars &bull; {TOTAL_MIND_MAP_CONCEPTS} Core Concepts
-        </p>
-      </div>
+    <div class="mm-intro">
+      <h1 id="mm-title">Interview map</h1>
+      <p>{TOTAL_MIND_MAP_CONCEPTS} topics for backend and cloud interviews. Open one to see its question and answer.</p>
     </div>
 
-    <!-- Live Search -->
     <div class="mm-search-wrap" id="mm-search-wrap">
-      <svg class="mm-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-        <circle cx="11" cy="11" r="8"></circle>
-        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-      </svg>
       <input
         id="mm-search-input"
         class="mm-search-input"
         type="text"
-        placeholder="Search concepts (e.g. Raft, OOM, NACL)..."
-        aria-label="Search interview mind map concepts"
+        placeholder="Search, e.g. Raft or OOM"
+        aria-label="Search the map"
         autocomplete="off"
       />
       <kbd id="mm-search-kbd" class="mm-search-kbd" aria-hidden="true">/</kbd>
-      <button id="mm-search-clear" type="button" class="mm-search-clear" title="Clear search" aria-label="Clear search">&times;</button>
-      <div id="mm-search-dropdown" class="mm-search-dropdown" role="listbox" aria-label="Search results"></div>
+      <button id="mm-search-clear" type="button" class="mm-search-clear" aria-label="Clear search">&times;</button>
+      <div id="mm-search-dropdown" class="mm-search-dropdown"></div>
     </div>
+  </div>
 
-    <!-- Right Controls -->
-    <div class="mm-header-actions">
-      <button
-        id="mm-self-test-btn"
-        type="button"
-        class="mm-btn-pill"
-        aria-pressed="false"
-        title="Hide explanations until you click Reveal Answer"
-      >
-        <span class="mm-status-dot" aria-hidden="true"></span>
-        <span>Self-Test Mode</span>
-      </button>
-
-      <button
-        id="mm-glossary-btn"
-        type="button"
-        class="mm-btn-pill"
-        title="Open Engineering Abbreviations Cheat Sheet"
-      >
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-        </svg>
-        <span>Glossary</span>
-      </button>
-
-      <div class="mm-mastery-widget">
-        <span class="mm-mastery-text">
-          <strong id="mm-mastered-count">0</strong> / {TOTAL_MIND_MAP_CONCEPTS} Mastered
-        </span>
-        <div class="mm-progress-track" aria-hidden="true">
-          <div id="mm-progress-fill" class="mm-progress-fill"></div>
-        </div>
-        <button id="mm-reset-progress-btn" type="button" class="mm-reset-btn" title="Reset all mastered progress">Reset</button>
+  <div class="mm-filter-bar">
+    <div id="mm-pillar-pills" class="mm-pillar-pills" role="group" aria-label="Filter by topic"></div>
+    <div class="mm-actions">
+      <button id="mm-expand-all-btn" type="button" class="mm-btn mm-map-only">Open all</button>
+      <button id="mm-collapse-all-btn" type="button" class="mm-btn mm-map-only">Close all</button>
+      <button id="mm-self-test-btn" type="button" class="mm-btn" aria-pressed="false">Hide answers</button>
+      <button id="mm-glossary-btn" type="button" class="mm-btn">Glossary</button>
+      <div class="mm-mastery">
+        <span><strong id="mm-mastered-count">0</strong> of {TOTAL_MIND_MAP_CONCEPTS} known</span>
+        <div class="mm-progress-track" aria-hidden="true"><div id="mm-progress-fill" class="mm-progress-fill"></div></div>
+        <button id="mm-reset-progress-btn" type="button" class="mm-reset-btn">Reset</button>
       </div>
     </div>
   </div>
 
-  <!-- Secondary Filter Bar -->
-  <div class="mm-filter-bar">
-    <div id="mm-pillar-pills" class="mm-pillar-pills" role="group" aria-label="Filter by pillar"></div>
-    <div class="mm-tree-actions">
-      <button id="mm-expand-all-btn" type="button" class="mm-mini-btn">Expand All</button>
-      <button id="mm-collapse-all-btn" type="button" class="mm-mini-btn">Collapse All</button>
-    </div>
-  </div>
-
-  <!-- Main Interactive Canvas -->
   <div class="mm-workspace">
     <div id="mm-canvas-viewport" class="mm-canvas-viewport">
       <div id="mm-world" class="mm-world">
         <svg id="mm-edges-svg" class="mm-edges-svg" aria-hidden="true"></svg>
         <div id="mm-nodes-layer" class="mm-nodes-layer"></div>
       </div>
-
-      <!-- Bottom-Left Zoom Controls -->
-      <div class="mm-zoom-controls" aria-label="Canvas zoom controls">
-        <button id="mm-zoom-out-btn" type="button" class="mm-zoom-btn" title="Zoom Out" aria-label="Zoom Out">&minus;</button>
-        <span id="mm-zoom-pct" class="mm-zoom-pct" aria-live="polite">100%</span>
-        <button id="mm-zoom-in-btn" type="button" class="mm-zoom-btn" title="Zoom In" aria-label="Zoom In">+</button>
-        <button id="mm-fit-btn" type="button" class="mm-zoom-btn" title="Fit Mind Map to Screen">Fit</button>
-        <button id="mm-reset-view-btn" type="button" class="mm-zoom-btn" title="Reset View">Reset</button>
+      <div class="mm-zoom-controls" role="group" aria-label="Zoom">
+        <button id="mm-zoom-out-btn" type="button" class="mm-btn" aria-label="Zoom out">&minus;</button>
+        <span id="mm-zoom-pct" class="mm-zoom-pct">100%</span>
+        <button id="mm-zoom-in-btn" type="button" class="mm-btn" aria-label="Zoom in">+</button>
+        <button id="mm-fit-btn" type="button" class="mm-btn">Fit</button>
+        <button id="mm-reset-view-btn" type="button" class="mm-btn">Reset view</button>
       </div>
+      <p class="mm-canvas-hint">Drag to move. Pinch, or hold Ctrl and scroll, to zoom.</p>
+    </div>
 
-      <div class="mm-canvas-hint">
-        Drag to pan &bull; Scroll to zoom &bull; Press <kbd>/</kbd> to search
-      </div>
+    <div class="mm-outline">
+      {
+        INTERVIEW_MIND_MAP_PILLARS.map((pillar) => (
+          <section>
+            <h2>{pillar.title}</h2>
+            <ul>
+              {pillar.nodes.map((node) => (
+                <li>
+                  <a href={`/learn/interview-map/?concept=${node.id}`} data-concept={node.id}>
+                    {node.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
     </div>
   </div>
 
-  <!-- Slide-over Detail Drawer -->
   <div id="mm-drawer-backdrop" class="mm-drawer-backdrop"></div>
-  <aside id="mm-detail-drawer" class="mm-detail-drawer" aria-hidden="true" aria-label="Concept deep dive">
+  <aside id="mm-detail-drawer" class="mm-detail-drawer" role="dialog" aria-modal="true" aria-label="Topic" inert>
     <div class="mm-drawer-header">
-      <span class="mm-drawer-header-label">Concept Deep Dive</span>
-      <button id="mm-close-drawer-btn" type="button" class="mm-close-btn" title="Close (Esc)" aria-label="Close concept drawer">&times;</button>
+      <button id="mm-close-drawer-btn" type="button" class="mm-btn">Close</button>
     </div>
     <div id="mm-drawer-body" class="mm-drawer-body"></div>
   </aside>
 
-  <!-- Glossary Modal -->
-  <div id="mm-glossary-modal" class="mm-modal-overlay" aria-hidden="true">
+  <div id="mm-glossary-modal" class="mm-modal-overlay">
     <div class="mm-modal-box" role="dialog" aria-modal="true" aria-labelledby="mm-glossary-title">
       <div class="mm-modal-header">
-        <h2 id="mm-glossary-title" class="mm-modal-title">Systems &amp; Cloud Abbreviations Glossary</h2>
-        <button id="mm-close-glossary-btn" type="button" class="mm-close-btn" title="Close (Esc)" aria-label="Close glossary">&times;</button>
+        <h2 id="mm-glossary-title">Glossary</h2>
+        <button id="mm-close-glossary-btn" type="button" class="mm-btn">Close</button>
       </div>
-      <div class="mm-modal-search-bar">
+      <div class="mm-modal-search">
         <input
           id="mm-glossary-search"
-          class="mm-search-input mm-glossary-search-input"
+          class="mm-search-input"
           type="text"
-          placeholder="Filter abbreviations (e.g. MVCC, NACL, CFS, mTLS)..."
-          aria-label="Filter glossary abbreviations"
+          placeholder="Filter, e.g. MVCC"
+          aria-label="Filter the glossary"
           autocomplete="off"
         />
       </div>
@@ -147,9 +108,5 @@ import '../../styles/mindmap.css';
 <script>
   import { initInterviewMindMap } from '../../lib/mindmap/controller';
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initInterviewMindMap, { once: true });
-  } else {
-    initInterviewMindMap();
-  }
+  initInterviewMindMap();
 </script>

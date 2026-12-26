@@ -1,20 +1,14 @@
 ---
 id: observability-three-pillars
-title: "Making Systems Legible: Metrics, Logs, and Traces"
+title: "Metrics, logs and traces"
+description: "What each one is good at, and how to use them together to find the cause of an incident."
 track: observability
-module: observability-foundations
 level: advanced
-duration: 22
 prerequisites: [reliability-circuit-breakers-retries]
 concepts: [metrics, logs, traces, structured-logging, distributed-tracing, correlation-id, red-method, use-method]
-tags: [advanced, observability, metrics, logs, traces, monitoring]
-interactive:
-  type: observability-dashboard
-  enabled: true
+tags: [observability, metrics, logs, traces, monitoring]
 order: 1
 ---
-
-# Making Systems Legible: Metrics, Logs, and Traces
 
 A system you can't observe is a system you can't trust. When it misbehaves — and it will — you need to answer three questions quickly:
 
@@ -23,8 +17,6 @@ A system you can't observe is a system you can't trust. When it misbehaves — a
 3. **Where in the system is it happening?** (Traces)
 
 These are the "three pillars of observability." Each answers a different question, and you need all three to diagnose problems in a distributed system.
-
----
 
 ## Pillar 1: Metrics — The Vital Signs
 
@@ -49,9 +41,7 @@ cache_hit_ratio: 0.94
 
 Together, RED and USE cover most monitoring needs. RED tells you about user-facing behavior. USE tells you about system resources.
 
-**Key principle**: Metrics should be aggregated (not individual events) and time-series (tracked over time). They're cheap to store (a few numbers per time series per interval) and fast to query (dashboard loads in seconds even with months of data).
-
----
+**Key principle**: Metrics should be aggregated (not individual events) and time-series (tracked over time). They're cheap to store (a few numbers per time series per interval) and fast to query. They stop being cheap if a label can take many values. A `user_id` label creates one time series for every user, so leave such details to logs and traces.
 
 ## Pillar 2: Logs — The Detailed Record
 
@@ -83,8 +73,6 @@ Now you can query: "Show me all errors in order-service in the last hour where e
 - **INFO**: Normal business events. User logged in. Order placed.
 - **DEBUG**: Detailed diagnostic information. Disabled in production by default.
 
----
-
 ## Pillar 3: Distributed Traces — Following a Request Through the System
 
 In a microservices architecture, a single user request might touch 8 services. If the request is slow, which service is the bottleneck?
@@ -106,21 +94,19 @@ One glance tells you: the product search (Elasticsearch query) is taking 40ms, w
 
 **Correlation IDs**: Every request gets a unique ID (the `trace_id`) at the entry point. This ID is propagated to every downstream service call. All logs from all services for this request share the same trace_id, making it trivial to correlate: "show me all logs for trace abc-123-def-456."
 
-**Spans**: Each unit of work in a trace is a **span** — a named, timed operation. Spans can be nested (the api-gateway span contains child spans for each downstream call). Tools like Jaeger, Zipkin, and OpenTelemetry visualize these as waterfall diagrams.
+**Sampling**: Storing every trace is expensive, so most systems keep a small share. Keep all the slow and failed ones if your tools allow it. Those are the ones you will look for.
 
----
+**Spans**: Each unit of work in a trace is a **span** — a named, timed operation. Spans can be nested (the api-gateway span contains child spans for each downstream call). Tools like Jaeger, Zipkin, and OpenTelemetry visualize these as waterfall diagrams.
 
 ## Putting It Together: The Debugging Workflow
 
 1. **Alert fires**: "Error rate on order-service exceeded 5% for 5 minutes" (metrics)
 2. **Check dashboard**: Error rate spiked at 14:30. P99 latency increased. (metrics)
-3. **Query logs**: "Show errors in order-service from 14:25 to 14:35" → Multiple INSUFFICIENT_INVENTORY errors, all for the same product SKU (logs)
+3. **Query logs**: "Show errors in order-service from 14:25 to 14:35" → Many INVENTORY_TIMEOUT errors, across all products (logs)
 4. **Check traces**: Find a sample trace for a failed request → The inventory-service call is timing out after 5 seconds (traces)
 5. **Root cause**: The inventory-service database is running a long migration that's locking the inventory table. Cancel the migration, error rate drops.
 
 Without metrics, you wouldn't know there's a problem. Without logs, you wouldn't know what's failing. Without traces, you wouldn't know where in the system the failure is.
-
----
 
 ## Practical Observability Advice
 
@@ -131,5 +117,3 @@ Without metrics, you wouldn't know there's a problem. Without logs, you wouldn't
 **Every log should have a trace_id.** This is the single most impactful observability practice. It lets you correlate logs across services for any request.
 
 **Dashboard the RED metrics for every service.** Rate, errors, duration. If you can see these for every service, you can diagnose most problems in minutes.
-
-In the next lesson, we'll go deeper into SLOs, SLIs, and error budgets — the framework for talking about reliability in a way that drives good engineering decisions.

@@ -1,26 +1,20 @@
 ---
 id: golang-memory-receivers-defer
-title: "Memory, Receivers, and defer Traps in Production Go"
-description: "Understand Go stack vs. heap escape analysis, why copying a struct with a sync.Mutex silently breaks thread safety, defer LIFO loop leaks, and why map delete() retains RAM."
+title: "Go memory, receivers and defer"
+description: "What escapes to the heap, how a copied mutex stops protecting anything, and why a map never gives memory back."
 track: golang-internals
-module: runtime-fundamentals
 level: intermediate
-duration: 24
 prerequisites: [foundations-computer-architecture]
 concepts: [escape-analysis, stack-vs-heap, pointer-receivers, mutex-copy, defer, map-buckets, gc]
-tags: [intermediate, golang, memory, receivers, defer, maps]
+tags: [golang, memory, receivers, defer, maps]
 order: 1
 ---
-
-# Memory, Receivers, and `defer` Traps in Production Go
 
 Go feels deceptively simple on the surface. You write a struct, attach a few methods, sprinkle in `defer` for cleanup, and store state in a `map`. For small services, that gets you to production quickly.
 
 At high throughput, however, the abstractions leak in very specific ways: a copied lock silently lets two goroutines corrupt a map, a `defer` inside a loop quietly exhausts file descriptors, and a cache that "empties" with `delete()` refuses to give RAM back to the operating system.
 
 Let's unpack each of these from first principles so the runtime stops surprising you.
-
----
 
 ## Stack vs. Heap and Escape Analysis
 
@@ -54,11 +48,9 @@ Common reasons variables escape to the heap:
 - Returning a pointer (`*T`) to a local variable.
 - Boxing a value into an `interface{}` / `any` (such as `fmt.Println(x)` or structured logger fields).
 - Capturing a mutable variable inside a closure that outlives the current function.
-- Creating a slice whose size is unknown at compile time or exceeds the compiler's inline threshold.
+- Creating a large slice, or one whose size is unknown at compile time. (Since Go 1.25, small ones can often stay on the stack.)
 
 **Takeaway:** A pointer isn't automatically "faster" than a value. Returning a tiny struct by value avoids heap allocation and GC pressure, whereas passing a large struct by pointer avoids copying hundreds of bytes on every call.
-
----
 
 ## Value vs. Pointer Receivers (And the Silent Mutex Copy Bug)
 
@@ -96,15 +88,13 @@ Trace two goroutines running concurrently:
 2. Goroutine B calls `cache.Set("k", "v")`. It acquires the original `cache.mu`.
 3. Both goroutines acquire *different* mutexes and read/write the *same* hash table simultaneously.
 
-Under load, the Go runtime crashes immediately with `fatal error: concurrent map read and map write`.
+Under load, the runtime will sooner or later notice and stop the whole program with `fatal error: concurrent map read and map write`. You can't recover from that error.
 
 ### Rules That Keep You Safe
 
 1. **Any struct containing `sync.Mutex`, `sync.RWMutex`, `sync.WaitGroup`, or `sync.Once` must use pointer receivers everywhere.** Never pass it by value.
 2. **Keep method sets consistent:** if one method on `T` needs `*T`, use `*T` for all methods on `T` so callers don't hit subtle interface satisfaction surprises.
 3. **Run `go vet` in CI** (and `go test -race ./...`). `go vet`'s `copylocks` analyzer catches mutex copies statically before code ever merges.
-
----
 
 ## `defer` Execution Rules and Loop Traps
 
@@ -170,15 +160,13 @@ func fetchAll(urls []string, client *http.Client) error {
 
 Bonus: extracting `fetchOne` makes the code easier to read, test, and attach per-request `context.WithTimeout` deadlines to.
 
----
-
 ## Map Bucket Memory Retention
 
 Suppose an in-memory cache temporarily absorbs a spike of 5 million keys, consuming ~1.2 GB of RAM. After the spike passes, your TTL sweeper calls `delete(cache, key)` for 4.95 million expired entries. Only 50,000 keys remain.
 
 You check RSS / heap `inuse_space` in `pprof`—and memory barely moved.
 
-**Why?** Calling `delete(m, k)` zeroes the key/value slots so referenced objects can be garbage-collected, **but Go maps never shrink their underlying array of hash buckets.** Those empty buckets stay allocated for the lifetime of the map so future inserts don't need to reallocate them.
+**Why?** Calling `delete(m, k)` clears the key and value so the objects they point to can be garbage-collected, **but a Go map never shrinks its table.** The empty slots stay allocated for the lifetime of the map, ready for future inserts. Go 1.24 replaced the old buckets with a new design called Swiss tables. It uses less memory, but it does not shrink either.
 
 For bounded caches this is rarely an issue, because future traffic reuses the buckets. For bursty services that spike 100x above steady state, the retained bucket array permanently inflates your pod's memory floor.
 
@@ -205,8 +193,6 @@ func (c *Shard) compact() {
 ```
 
 Once the lock releases and nothing references the old map, the GC reclaims the oversized bucket array on the next cycle.
-
----
 
 ## Summary Checklist
 

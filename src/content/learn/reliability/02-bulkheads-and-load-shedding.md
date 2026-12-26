@@ -1,20 +1,15 @@
 ---
 id: reliability-bulkheads-load-shedding
-title: "When You Can't Handle Everything: Load Shedding and Graceful Limits"
+title: "Load shedding"
+description: "Why an overloaded system collapses instead of slowing down, and how turning some requests away keeps the rest fast."
 track: reliability
-module: capacity-protection
 level: advanced
-duration: 20
 prerequisites: [reliability-circuit-breakers-retries]
 concepts: [load-shedding, bulkhead, backpressure, graceful-degradation, rate-limiting, priority-queues, admission-control]
-tags: [advanced, reliability, load-shedding, bulkheads, backpressure, capacity]
-interactive:
-  type: load-shedding
-  enabled: true
+tags: [reliability, load-shedding, bulkheads, backpressure, capacity]
+simulator: http-retries
 order: 2
 ---
-
-# When You Can't Handle Everything: Load Shedding and Graceful Limits
 
 Here's a thought experiment.
 
@@ -28,8 +23,6 @@ If, instead, you seat the first 120 (your real capacity), and tell the other 380
 
 The restaurant knew its limits and shed load accordingly. **Load shedding** is this concept applied to software systems: when incoming demand exceeds your system's capacity, deliberately reject some requests so the requests you do serve get good service.
 
----
-
 ## Why Overloaded Systems Don't Degrade Linearly
 
 There's a crucial intuition that makes load shedding necessary: **a system at 120% of capacity doesn't serve 120% slower — it often serves 1000% slower, or stops serving entirely**.
@@ -42,11 +35,9 @@ Why? Because overload triggers cascading internal effects:
 
 **Connection pool saturation**: Database connection pool is full → new queries wait for a connection → while waiting, they hold the HTTP thread → HTTP thread pool fills up → system becomes unresponsive.
 
-**Lock contention**: More concurrent threads competing for shared resources → more time spent waiting for locks → throughput drops dramatically → the more you add, the slower it gets (Amdahl's Law in action).
+**Lock contention**: More concurrent threads competing for shared resources → more time spent waiting for locks → throughput drops dramatically → the more you add, the slower it gets.
 
 The result: a system that handles 1000 QPS beautifully might completely collapse at 1200 QPS. Not 20% slower — dead. This non-linear degradation is why "just scale up a little" doesn't always work. You need to actively protect your system's capacity.
-
----
 
 ## Load Shedding: Rejecting Work to Stay Alive
 
@@ -71,11 +62,9 @@ class LoadShedder:
             self.current_in_flight -= 1
 ```
 
-A 503 response takes microseconds to send. A fully-processed request takes 50ms. By quickly rejecting excess requests, you free up all your resources for the requests you can actually serve well.
+(With real threads, the counter needs a lock or a semaphore.) A 503 response takes well under a millisecond. A fully processed request takes 50ms. By quickly rejecting excess requests, you free up all your resources for the requests you can actually serve well.
 
 **The counterintuitive lesson**: a system that responds to overload by rejecting 40% of requests and serving the remaining 60% well is dramatically better than one that accepts all requests and serves all of them poorly. Users who receive a fast "please retry" can retry and succeed. Users who receive a 30-second timeout get nothing.
-
----
 
 ## Priority-Based Load Shedding
 
@@ -105,9 +94,7 @@ def handle_request(self, request):
     # Process normally
 ```
 
-Google's Envoy proxy and many service mesh implementations support request priority classification, allowing you to configure which requests should be shed first.
-
----
+Envoy, the proxy behind many service meshes, can do this: it routes by priority and sheds load when it runs low on memory or connections.
 
 ## Adaptive Load Shedding: Responding to Real Conditions
 
@@ -132,11 +119,9 @@ def should_shed(self):
     return False
 ```
 
-**CoDel (Controlled Delay)** is an adaptive algorithm from networking that can be applied to request queues. Instead of measuring queue length (which doesn't account for processing speed), CoDel measures **how long requests are waiting in the queue**. If requests are consistently waiting longer than a target threshold (say, 5ms), it starts dropping the newest arrivals. If queue wait times improve, it stops dropping.
+**CoDel (Controlled Delay)** is an adaptive algorithm from networking that can be applied to request queues. Instead of measuring queue length (which doesn't account for processing speed), CoDel measures **how long requests are waiting in the queue**. If requests are consistently waiting longer than a target threshold (say, 5ms), it starts dropping requests from the front of the queue. Those have waited longest, and their clients may have given up already. When the wait gets shorter, it stops.
 
 The key insight of CoDel: it measures the *sojourn time* (time spent in queue), not the queue length. A long queue that's draining quickly is fine. A short queue where items wait a long time is not.
-
----
 
 ## Backpressure: Asking Upstream to Slow Down
 
@@ -159,8 +144,6 @@ Reactive Streams (in Java, Kotlin, Project Reactor) formalize backpressure: a su
 
 **The general principle**: In any pipeline of processing stages, the slowest stage determines the throughput of the whole pipeline. Backpressure propagates this information upstream so that every stage operates at the rate the slowest stage can handle — instead of letting work pile up between stages.
 
----
-
 ## Rate Limiting vs Load Shedding
 
 These are related but different tools:
@@ -175,15 +158,13 @@ In practice, you implement both:
 - Rate limiting at the edge (API gateway): per-client limits
 - Load shedding at the service level: per-instance capacity protection
 
----
-
 ## What Good Load Shedding Looks Like to Users
 
 Done well, load shedding is nearly invisible to users:
 
 1. A user's request is rejected with a fast HTTP 503
-2. The client or browser immediately retries (possibly after a short backoff)
-3. The retry succeeds (because the shed created capacity for it)
+2. The client waits a moment, with some jitter, and tries again
+3. The retry reaches another server, or the spike has passed, and it succeeds
 4. The user sees a slightly delayed response, maybe 200ms extra, but never a timeout or error page
 
 Done poorly, load shedding is a disaster:
@@ -192,8 +173,6 @@ Done poorly, load shedding is a disaster:
 - No metrics on shed rate (you don't know it's happening until users complain)
 
 **Include the `Retry-After` header** in 503 responses. It tells clients exactly how long to wait before retrying. Well-behaved clients will obey this, naturally spacing out their retries.
-
----
 
 ## The Real-World Defense Stack
 

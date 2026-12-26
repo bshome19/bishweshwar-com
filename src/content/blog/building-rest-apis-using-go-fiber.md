@@ -1,191 +1,174 @@
 ---
-title: "Building High-Performance REST APIs using Go Fiber"
-description: "A practical guide to architecting modular, fast, and maintainable RESTful services using the Go Fiber web framework and clean code patterns."
-pubDate: 2023-08-15
+title: "Building REST APIs in Go Fiber"
+description: "Create, read, update and delete with the Fiber web framework, keeping the data in memory, plus the mistakes I would avoid now."
+pubDate: 2023-11-30
+updatedDate: 2026-12-26
 category: "go"
-tags: ["go", "fiber", "rest-api", "microservices", "web-framework"]
-featured: false
-canonicalUrl: "https://medium.com/@bshome19/building-rest-apis-using-go-fiber"
-externalUrl: "https://medium.com/@bshome19"
-readingTime: "5 min read"
+tags: ["go", "fiber", "rest", "tutorial"]
+original:
+  name: "Dev Genius"
+  url: "https://blog.devgenius.io/building-rest-apis-in-go-fiber-b084bcc747c2"
 ---
 
-Go's standard library `net/http` is renowned for its reliability and simplicity. However, as backend services expand in complexity, engineering teams frequently require ergonomics like rapid parametric routing, robust middleware chaining, and unified JSON handling.
+[Fiber](https://gofiber.io) is a web framework for Go. If you have used Express in Node.js, it will look familiar. In this tutorial we build a small API that manages a list of programming languages. The [code is on GitHub](https://github.com/bshome19/programming-language-list-go-fiber).
 
-**Fiber** is an Express-inspired Go web framework built on top of **Fasthttp**, the fastest HTTP engine for Go. In this article, we explore how to structure a production-grade REST API service using Go Fiber, emphasizing clean architecture, separation of concerns, and zero-allocation routing.
+## Before you choose Fiber
 
----
+Fiber is built on fasthttp and not on Go's own `net/http`. That makes it quick, and has two consequences:
 
-## Why Go Fiber?
+- Middleware written for `net/http` does not work without an adapter.
+- Fiber reuses its request objects. A string from `c.Params` or `c.Body` is only valid until your handler returns. Copy it if you want to keep it.
 
-Unlike traditional Go web frameworks that wrap `net/http`, Fiber utilizes Fashtttp's pre-allocated memory structures, achieving:
+If either is a problem, look at Chi or the standard library, whose router has understood methods and path parameters since Go 1.22.
 
-- **Ultra-low latency**: Zero memory allocation routing on the critical path.
-- **Express-like API syntax**: Familiar request/response ergonomics (`c.JSON()`, `c.Params()`, `c.Query()`).
-- **Comprehensive middleware ecosystem**: Built-in CORS, Logger, Recover, Limiter, and Compression.
+## Set up
 
----
-
-## 1. Project Directory Architecture
-
-For scalable microservices, avoid throwing all handlers into a single file. Structure your project into domain layers:
-
-```
-cmd/
-  api/
-    main.go
-internal/
-  config/
-    config.go
-  handlers/
-    language_handler.go
-  models/
-    language.go
-  routes/
-    routes.go
+```bash
+go mod init example.com/languages
+go get github.com/gofiber/fiber/v2
 ```
 
----
+## The data
 
-## 2. Defining Domain Models & DTOs
-
-Let's define a domain entity representing programming languages:
-
-```go
-package models
-
-import "time"
-
-type Language struct {
-    ID          uint      `json:"id"`
-    Name        string    `json:"name" validate:"required,min=2"`
-    Year        int       `json:"year" validate:"required,gt=1950"`
-    Creator     string    `json:"creator"`
-    Paradigm    string    `json:"paradigm"`
-    CreatedAt   time.Time `json:"created_at"`
-}
-```
-
----
-
-## 3. Implementing the Handler Layer
-
-Fiber handlers accept a `*fiber.Ctx` pointer and return an error:
-
-```go
-package handlers
-
-import (
-    "github.com/gofiber/fiber/v2"
-    "yourproject/internal/models"
-)
-
-type LanguageHandler struct {
-    // repository or service dependency injected here
-}
-
-func (h *LanguageHandler) Create(c *fiber.Ctx) error {
-    var payload models.Language
-    if err := c.BodyParser(&payload); err != nil {
-        return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-            "error": "Invalid request payload",
-            "details": err.Error(),
-        })
-    }
-
-    // Process business logic / database write
-    return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-        "message": "Language registered successfully",
-        "data": payload,
-    })
-}
-```
-
----
-
-## 4. Middleware & Route Registration
-
-Keep route definitions decoupled from application boot logic:
-
-```go
-package routes
-
-import (
-    "github.com/gofiber/fiber/v2"
-    "github.com/gofiber/fiber/v2/middleware/cors"
-    "github.com/gofiber/fiber/v2/middleware/logger"
-    "github.com/gofiber/fiber/v2/middleware/recover"
-)
-
-func Setup(app *fiber.App, handler *handlers.LanguageHandler) {
-    // Global middleware stack
-    app.Use(recover.New())
-    app.Use(logger.New())
-    app.Use(cors.New())
-
-    // API versioning group
-    api := app.Group("/api/v1")
-
-    languages := api.Group("/languages")
-    languages.Post("/", handler.Create)
-    languages.Get("/", handler.List)
-    languages.Get("/:id", handler.GetByID)
-    languages.Put("/:id", handler.Update)
-    languages.Delete("/:id", handler.Delete)
-}
-```
-
----
-
-## 5. Graceful Shutdown
-
-Production services must honor SIGINT and SIGTERM to complete inflight requests before termination:
+We keep the list in memory. Several requests can arrive at once, so a mutex protects it. My first version did not have one, and two simultaneous writes could have corrupted the list.
 
 ```go
 package main
 
 import (
-    "log"
-    "os"
-    "os/signal"
-    "syscall"
+	"slices"
+	"sync"
 
-    "github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/utils"
 )
 
-func main() {
-    app := fiber.New(fiber.Config{
-        AppName: "Language Registry Service v1.0",
-    })
+type Language struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Creator string `json:"creator"`
+}
 
-    // Setup routes...
+type Store struct {
+	mu        sync.RWMutex
+	languages []Language
+}
 
-    // Listen on goroutine
-    go func() {
-        if err := app.Listen(":8080"); err != nil {
-            log.Fatalf("Server shutdown error: %v", err)
-        }
-    }()
-
-    // Await termination signal
-    quit := make(chan os.Signal, 1)
-    signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-    <-quit
-
-    log.Println("Gracefully stopping server...")
-    if err := app.Shutdown(); err != nil {
-        log.Fatalf("Forced shutdown: %v", err)
-    }
-    log.Println("Server closed cleanly.")
+// index returns the position of a language, or -1. The caller must hold the lock.
+func (s *Store) index(id string) int {
+	return slices.IndexFunc(s.languages, func(l Language) bool { return l.ID == id })
 }
 ```
 
----
+## Read
 
-## Key Takeaways
+```go
+func (s *Store) list(c *fiber.Ctx) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return c.JSON(s.languages)
+}
 
-1. Fiber's Fasthttp backing provides incredible throughput with minimal heap allocation.
-2. Grouping routes by versioning schemes (`/api/v1`) ensures backward compatibility.
-3. Leveraging Fiber's built-in recover and error handling protects your process from uncaught runtime panics.
+func (s *Store) get(c *fiber.Ctx) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	i := s.index(c.Params("id"))
+	if i < 0 {
+		return fiber.NewError(fiber.StatusNotFound, "language not found")
+	}
+	return c.JSON(s.languages[i])
+}
+```
 
-In the next article, we explore how to hook Go Fiber directly into persistent relational databases using GORM.
+`fiber.NewError` stops the handler and sends the status code. Without the 404, a client could not tell a missing language from an empty one.
+
+## Create
+
+```go
+func (s *Store) create(c *fiber.Ctx) error {
+	var language Language
+	if err := c.BodyParser(&language); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "body is not valid JSON")
+	}
+	if language.ID == "" || language.Name == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "id and name are required")
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.index(language.ID) >= 0 {
+		return fiber.NewError(fiber.StatusConflict, "id already exists")
+	}
+	s.languages = append(s.languages, language)
+	return c.Status(fiber.StatusCreated).JSON(language)
+}
+```
+
+Return as soon as the body cannot be parsed. If you set the status but forget the `return`, the handler carries on and stores an empty record.
+
+## Update and delete
+
+```go
+func (s *Store) update(c *fiber.Ctx) error {
+	var language Language
+	if err := c.BodyParser(&language); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "body is not valid JSON")
+	}
+	// The path decides which record changes. The copy outlives this request.
+	language.ID = utils.CopyString(c.Params("id"))
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.index(language.ID)
+	if i < 0 {
+		return fiber.NewError(fiber.StatusNotFound, "language not found")
+	}
+	s.languages[i] = language
+	return c.JSON(language)
+}
+
+func (s *Store) delete(c *fiber.Ctx) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.index(c.Params("id"))
+	if i < 0 {
+		return fiber.NewError(fiber.StatusNotFound, "language not found")
+	}
+	s.languages = slices.Delete(s.languages, i, i+1)
+	return c.SendStatus(fiber.StatusNoContent)
+}
+```
+
+An update answers 200, because nothing new was created. A 204 has no body, so there is nothing to send after a delete.
+
+## Routes
+
+```go
+func main() {
+	store := &Store{languages: []Language{
+		{ID: "1", Name: "C", Creator: "Dennis Ritchie"},
+		{ID: "2", Name: "Python", Creator: "Guido van Rossum"},
+	}}
+
+	app := fiber.New()
+	app.Get("/languages", store.list)
+	app.Get("/languages/:id", store.get)
+	app.Post("/languages", store.create)
+	app.Put("/languages/:id", store.update)
+	app.Delete("/languages/:id", store.delete)
+
+	if err := app.Listen(":8080"); err != nil {
+		panic(err)
+	}
+}
+```
+
+Try it:
+
+```bash
+curl -X POST localhost:8080/languages \
+  -H "Content-Type: application/json" \
+  -d '{"id":"3","name":"Go","creator":"Griesemer, Pike and Thompson"}'
+```
+
+When you restart the server, the new entry is gone. The next post [adds a database](/blog/rest-apis-go-fiber-gorm-database/).
