@@ -1,26 +1,19 @@
 ---
 id: hld-framework
-title: "How to Read and Reason About System Architectures"
+title: "How to reason about an architecture"
+description: "Start from requirements, decide where to split the system, and ask what happens when each part fails."
 track: hld
-module: architectural-thinking
 level: intermediate
-duration: 25
 prerequisites: [databases-sharding-consistent-hashing, distributed-systems-cap-pacelc]
 concepts: [decomposition, requirements-analysis, trade-offs, api-design, data-modeling, architecture-styles]
-tags: [intermediate, hld, architecture, decomposition, trade-offs, design-thinking]
-interactive:
-  type: architecture-tradeoff
-  enabled: true
+tags: [hld, architecture, decomposition, trade-offs, design-thinking]
+simulator: tradeoffs
 order: 1
 ---
-
-# How to Read and Reason About System Architectures
 
 The most valuable architectural skill isn't drawing diagrams. It's being able to look at a system you've never seen before and quickly understand: *why is it built this way? What problems drove these choices? What would break if I changed this part?*
 
 This is architectural reasoning — the ability to read systems, not just build them. And like reading literature, it requires understanding the vocabulary, the common patterns, and the forces that shape the work.
-
----
 
 ## Start With Requirements, Not Technology
 
@@ -46,14 +39,12 @@ What the system does from the user's perspective:
 How well the system does it — the constraints and quality attributes:
 - **Latency**: Redirects must complete in under 100ms
 - **Throughput**: Handle 100,000 redirects per second at peak
-- **Availability**: 99.99% uptime (under 52 minutes downtime per year)
+- **Availability**: 99.99% uptime (about 53 minutes of downtime per year)
 - **Durability**: Once a short URL is created, it must work forever
 - **Consistency**: A newly created URL must be immediately usable
 - **Scale**: Support 1 billion stored URLs
 
 Non-functional requirements drive architecture far more than functional requirements. Almost any technology can implement "user creates a short URL." But implementing it at 100,000 QPS with 99.99% availability and global sub-100ms latency — that's what forces specific architectural choices.
-
----
 
 ## Decomposing a System: Where to Draw the Lines
 
@@ -76,8 +67,6 @@ Once you understand requirements, you need to divide the system into components.
 The honest truth: **most applications should start as a monolith**. Not because monoliths are better — but because you don't know enough about your system yet to draw the right service boundaries. Wrong boundaries in a microservices architecture are much harder to fix than wrong module boundaries in a monolith.
 
 Martin Fowler's advice: "Don't even consider microservices unless you have a system that's too complex to manage as a monolith." And even then, extract services at the boundaries that you're most confident about.
-
----
 
 ## Data Modeling: The Decisions That Last
 
@@ -103,23 +92,19 @@ Technology choices can be changed. Data models are much harder to change — the
 
 **The honest advice**: Start with PostgreSQL unless you have a specific reason not to. It handles 90% of use cases well, has excellent tooling, and its flexibility means you won't paint yourself into a corner.
 
----
-
 ## API Design: The Contract Between Components
 
 The API between components (whether HTTP/REST, gRPC, or internal function calls) is a contract. Design it carefully because changing it is expensive — every consumer must adapt.
 
 **Design principles that matter**:
 
-**Be explicit about what each endpoint does.** `POST /shorten` takes a URL and returns a short code. Not `POST /urls` which might create, update, or delete depending on the body — that's ambiguous.
+**Give each endpoint one job.** `POST /links` creates a short link and `DELETE /links/abc123` removes it. A single `POST /links` that creates, updates or deletes depending on a field in the body is hard to document, cache and secure.
 
-**Version from day one.** Even if you only have v1, putting version in the path (`/v1/shorten`) costs nothing and saves enormous pain later.
+**Version from day one.** Even if you only have v1, putting the version in the path (`/v1/links`) costs nothing and saves enormous pain later.
 
 **Return meaningful errors.** A 500 with no body is useless. A 400 with `{"error": "url field is required"}` is actionable.
 
 **Design for the client, not the database.** Don't expose your database schema as your API. The API should represent the domain concepts ("shorten a URL"), not the implementation ("insert into urls table").
-
----
 
 ## Thinking About Failure
 
@@ -132,8 +117,6 @@ For every component in your system, ask:
 These questions define your **failure domain architecture**. Components that must never fail together should be isolated from each other. Components that can tolerate brief outages can have simpler (cheaper) redundancy.
 
 A well-designed system has no single point of failure on its critical path. The database has replicas. The web tier has multiple instances behind a load balancer. The cache has replication or fallback to database. DNS has multiple nameservers.
-
----
 
 ## The Architecture Review Checklist
 
@@ -148,5 +131,3 @@ When evaluating any architecture — your own or someone else's — work through
 7. **How does data flow through the system?** Follow a single request from client to storage and back.
 
 These questions won't give you the right architecture — but they'll quickly reveal problems in a wrong one.
-
-In the next lesson, we'll look at the major architectural styles (monoliths, microservices, event-driven, serverless) — not as a catalog, but as different answers to the decomposition question, each with concrete trade-offs.

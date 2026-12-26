@@ -1,26 +1,18 @@
 ---
 id: expert-architecture-reviews
-title: "Architecture Decision Records and Technical Reviews"
+title: "Decision records and design reviews"
+description: "How to write down why a decision was made, and run reviews that improve a design."
 track: expert
-module: engineering-leadership
 level: expert
-duration: 20
 prerequisites: [hld-architecture-styles]
 concepts: [adr, architecture-review, technical-debt, rfc, design-doc, decision-making]
-tags: [expert, architecture, decision-records, reviews, leadership]
-interactive:
-  type: adr-template
-  enabled: true
+tags: [architecture, decision-records, reviews, leadership]
 order: 1
 ---
-
-# Architecture Decision Records and Technical Reviews
 
 As systems grow, the biggest risk isn't making wrong technical decisions — it's making decisions that nobody remembers the reasoning behind, leading to future teams repeating the same mistakes or undoing work without understanding why it was done.
 
 **Architecture Decision Records (ADRs)** and **technical design reviews** are the tools that preserve decision context and enable informed evolution.
-
----
 
 ## Architecture Decision Records (ADRs)
 
@@ -47,9 +39,9 @@ Use PostgreSQL.
 - Our existing infrastructure already includes PostgreSQL
 
 ## Alternatives Considered
-- **MongoDB**: Better for hierarchical data, but lacks multi-document ACID 
-  transactions (at the time of this decision). Doesn't fit our relational 
-  data model well.
+- **MongoDB**: Better for hierarchical data. It supports multi-document 
+  transactions, but most of our queries join several entities, which it 
+  does not do as well.
 - **DynamoDB**: Excellent scalability, but limited query flexibility. Our 
   reporting needs require complex joins.
 
@@ -61,15 +53,13 @@ Use PostgreSQL.
 - The team can leverage existing PostgreSQL tooling and expertise
 ```
 
-**Why ADRs matter**: Two years from now, a new engineer will ask "why didn't we use MongoDB?" Without an ADR, the answer is lost. The new engineer might spend weeks investigating MongoDB migration, only to rediscover the same reasons. Or worse, they might migrate without understanding the original constraints, breaking the transaction guarantees.
+**Why ADRs matter**: Two years from now, a new engineer will ask "why didn't we use MongoDB?" Without an ADR, the answer is lost. The new engineer might spend weeks investigating MongoDB migration, only to rediscover the same reasons. Or worse, they might migrate without understanding the original constraints, breaking the reports that depend on joins.
 
 **ADR best practices**:
 - Number them sequentially (ADR-0001, ADR-0002, ...)
 - Keep them short (one page)
 - Store them in the repository alongside the code they describe
 - ADRs are immutable — if a decision is reversed, write a new ADR that supersedes the old one (don't edit the original)
-
----
 
 ## Design Documents (RFCs)
 
@@ -86,8 +76,6 @@ For larger decisions — introducing a new service, changing a core abstraction,
 
 The goal of a design doc isn't to get approval — it's to get feedback. The best design docs surface problems the author didn't see, by exposing the thinking to diverse perspectives.
 
----
-
 ## Technical Debt: Making It Visible
 
 Technical debt isn't inherently bad. Taking shortcuts to ship faster is a valid strategy — as long as you track the debt and plan to pay it down.
@@ -98,13 +86,11 @@ Technical debt isn't inherently bad. Taking shortcuts to ship faster is a valid 
 - What's the cost to fix?
 - What triggers urgency? ("If we hit 10x traffic, this breaks")
 
-**Categorize debt**:
-- **Reckless/deliberate**: "We know this is wrong but we're shipping it anyway" — the most dangerous kind. Document it loudly.
+**Categorize debt** (after Martin Fowler's technical debt quadrant):
+- **Reckless/deliberate**: "We don't have time for design" — the most dangerous kind. Document it loudly.
 - **Prudent/deliberate**: "We'll ship with a simpler approach and refactor later" — legitimate if tracked.
-- **Reckless/inadvertent**: "We didn't know this was a problem" — learned after the fact. Fix when discovered.
+- **Reckless/inadvertent**: "What's an index?" — a gap in knowledge. Fix it when discovered, and teach.
 - **Prudent/inadvertent**: "Now we know how we should have built it" — natural learning. Plan the refactor.
-
----
 
 ## The Architecture Review Process
 
@@ -125,8 +111,6 @@ Regular architecture reviews prevent drift — the gradual divergence between th
 
 The most valuable reviews are collaborative, not adversarial. The goal is to make the design better, not to prove it's wrong.
 
----
-
 ## Building Architectural Judgment
 
 Architectural judgment — the ability to make good design decisions quickly — comes from:
@@ -136,4 +120,4 @@ Architectural judgment — the ability to make good design decisions quickly —
 3. **Learning from failures**: Post-incident reviews that honestly examine what went wrong and why
 4. **Reading others' work**: ADRs, design docs, and case studies from other companies
 
-This platform has tried to build your breadth — from foundations through databases, distributed systems, caching, messaging, reliability, and beyond. The real learning continues when you apply these concepts to real systems and discover the nuances that no course can fully capture.
+This site has tried to build your breadth — from foundations through databases, distributed systems, caching, messaging, reliability, and beyond. The real learning continues when you apply these concepts to real systems and discover the nuances that no course can fully capture.

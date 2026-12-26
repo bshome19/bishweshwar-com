@@ -1,24 +1,17 @@
 ---
 id: machine-coding-cache
-title: "Building an In-Memory Cache with LRU and TTL"
+title: "Build an LRU cache with expiry"
+description: "Combine a hash map and a linked list so that reads, writes and eviction all take constant time."
 track: machine-coding
-module: data-structures
 level: advanced
-duration: 30
 prerequisites: [caching-topologies-eviction]
 concepts: [lru-cache, ttl, doubly-linked-list, hash-map, thread-safety, eviction]
-tags: [advanced, machine-coding, cache, lru, ttl, data-structures]
-interactive:
-  type: code-playground
-  enabled: true
+tags: [machine-coding, cache, lru, ttl, data-structures]
+simulator: lru-cache
 order: 3
 ---
 
-# Building an In-Memory Cache with LRU and TTL
-
 In the caching track, we discussed LRU eviction and TTL expiration conceptually. Now we'll build one from scratch, discovering why the data structure choices matter.
-
----
 
 ## The Requirements
 
@@ -27,8 +20,6 @@ Build a cache that supports:
 - `set(key, value, ttl_seconds)` → stores with optional expiration, in O(1) time
 - Fixed maximum capacity with LRU eviction
 - Thread-safe for concurrent access
-
----
 
 ## Why You Need Two Data Structures
 
@@ -55,7 +46,8 @@ class Node:
     
     @property
     def is_expired(self) -> bool:
-        return self.expires_at is not None and time.time() > self.expires_at
+        # monotonic() never jumps, even when the system clock is corrected
+        return self.expires_at is not None and time.monotonic() >= self.expires_at
 
 class LRUCache:
     def __init__(self, capacity: int):
@@ -85,9 +77,9 @@ class LRUCache:
             self._add_to_head(node)
             return node.value
     
-    def set(self, key: str, value: Any, ttl_seconds: Optional[int] = None):
+    def set(self, key: str, value: Any, ttl_seconds: Optional[float] = None):
         with self.lock:
-            expires_at = time.time() + ttl_seconds if ttl_seconds else None
+            expires_at = None if ttl_seconds is None else time.monotonic() + ttl_seconds
             
             if key in self.cache:
                 # Update existing
@@ -124,25 +116,19 @@ class LRUCache:
         del self.cache[lru.key]
 ```
 
----
-
 ## The Key Insight: Sentinel Nodes
 
 The `head` and `tail` sentinel nodes eliminate edge-case handling. Without sentinels, adding to an empty list and removing the last element require special cases. With sentinels, the list always has at least two nodes, and every real node always has valid `prev` and `next` pointers.
 
 This is a standard technique in linked list implementations, and it makes the code dramatically cleaner.
 
----
-
 ## TTL: Lazy vs Active Expiration
 
 Our implementation uses **lazy expiration**: expired entries are removed when accessed. This is simple but means expired entries consume memory until someone tries to read them.
 
-**Active expiration** runs a background thread that periodically scans for and removes expired entries. Redis uses a hybrid: lazy expiration on access, plus a background thread that randomly samples keys and removes expired ones.
+**Active expiration** runs a background thread that periodically scans for and removes expired entries. Redis uses both: lazy expiration on access, plus a regular task that samples keys at random and removes the expired ones.
 
 For our in-memory cache, lazy expiration is sufficient. The trade-off (some expired entries lingering in memory) is acceptable for the simplicity gain.
-
----
 
 ## Testing and Usage
 
@@ -163,4 +149,4 @@ time.sleep(2)
 assert cache.get("e") is None  # Expired
 ```
 
-This exercise demonstrates that understanding data structures deeply — why O(1) operations require specific structural choices — is essential for building performant system components.
+In real Python code you would use `collections.OrderedDict`, which keeps its keys in a linked list for you: `move_to_end(key)` marks a key as used and `popitem(last=False)` evicts the oldest. Building it by hand once shows why those calls take constant time.

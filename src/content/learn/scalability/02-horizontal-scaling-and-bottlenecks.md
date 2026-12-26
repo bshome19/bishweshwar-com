@@ -1,26 +1,20 @@
 ---
 id: scalability-horizontal-scaling
-title: "Breaking Through Bottlenecks: The Stages of Scaling"
+title: "The stages of scaling"
+description: "What usually breaks first as a system grows, and the cheapest fix at each stage."
 track: scalability
-module: scaling-architecture
 level: advanced
-duration: 22
 prerequisites: [scalability-capacity-planning]
 concepts: [horizontal-scaling, vertical-scaling, bottleneck, stateless-services, connection-pooling, read-replicas, cdn, auto-scaling]
-tags: [advanced, scalability, horizontal-scaling, bottlenecks, architecture, growth]
-interactive:
-  type: scaling-simulator
-  enabled: true
+tags: [scalability, horizontal-scaling, bottlenecks, architecture, growth]
 order: 2
 ---
 
-# Breaking Through Bottlenecks: The Stages of Scaling
-
 Every system goes through a predictable sequence of scaling crises as it grows. The specific technologies change, but the pattern is remarkably consistent: you hit a bottleneck, you solve it, and the load shifts to expose the next bottleneck.
 
-Understanding this sequence — knowing what breaks at each order of magnitude — is the skill that lets you plan architecturally instead of reacting to fires.
+The user counts below are only a rough guide. A chat app and a brochure site with the same number of users put very different loads on a server.
 
----
+Understanding this sequence — knowing what breaks at each order of magnitude — is the skill that lets you plan architecturally instead of reacting to fires.
 
 ## Stage 0: The Single Server (0 - 100 users)
 
@@ -28,13 +22,11 @@ Understanding this sequence — knowing what breaks at each order of magnitude �
 Users → Web Server + Database (same machine)
 ```
 
-Everything runs on one machine. Your web application and your database share a single server. This is correct for small applications — it's the simplest possible architecture, the easiest to debug, and costs $5-20/month.
+Everything runs on one machine. Your web application and your database share a single server. This is correct for small applications — it's the simplest possible architecture, the easiest to debug, and costs \$5-20/month.
 
 **What breaks first**: Nothing, for a long time. A single modern server can handle surprising amounts of traffic if the application is well-written. Don't prematurely optimize.
 
 **When to move on**: When you realize that a single machine is a single point of failure. If it goes down, everything goes down. The first scaling step is usually about reliability, not performance.
-
----
 
 ## Stage 1: Separate the Database (100 - 10,000 users)
 
@@ -47,8 +39,6 @@ Move the database to its own machine. Now they don't compete for CPU and memory.
 **Why**: The web server and database have different resource profiles. The web server needs CPU for request handling; the database needs RAM for caching data pages and I/O bandwidth for disk reads. On the same machine, they fight over resources. Separating them lets you size each independently.
 
 **What breaks next**: The web server becomes a single point of failure and a performance bottleneck.
-
----
 
 ## Stage 2: Add a Load Balancer and Multiple Web Servers (10,000 - 100,000 users)
 
@@ -67,8 +57,6 @@ Multiple web server instances behind a load balancer. If one web server crashes,
 Where does the state go? To the database, to Redis (for sessions), or to the client (JWT tokens with embedded data). The pattern: **push state out of the application tier into a shared store**.
 
 **What breaks next**: The database.
-
----
 
 ## Stage 3: Database Reads Are the Bottleneck — Add Caching and Read Replicas
 
@@ -89,8 +77,6 @@ Together, these can reduce database load by 95% or more.
 
 **What breaks next**: At very high write volumes, the primary database becomes the bottleneck (all writes go to one machine). Or your data grows too large for a single machine.
 
----
-
 ## Stage 4: Database Writes Are the Bottleneck — Sharding
 
 ```
@@ -104,8 +90,6 @@ Sharding (covered deeply in the Databases track) splits data across multiple mac
 **The cost**: Cross-shard queries become expensive or impossible. Application logic must be shard-aware. Operational complexity increases significantly.
 
 **What breaks next**: At global scale, latency for users far from your datacenter becomes unacceptable.
-
----
 
 ## Stage 5: Global Distribution — CDNs and Multi-Region
 
@@ -121,13 +105,11 @@ Users (Asia) → CDN (Asia edge) → Asia Datacenter → Asia Database Cluster
 
 **The cost**: Cross-region consistency is the hardest problem in distributed systems. How do you handle a user who signs up in the US region and immediately accesses the service from the EU region? Does the EU region know about them yet?
 
----
-
 ## The Connection Pool: A Bottleneck Nobody Sees Coming
 
 One of the most common scaling surprises is **database connection exhaustion**.
 
-A PostgreSQL server typically supports a few hundred to a thousand concurrent connections (depending on configuration). Each connection consumes RAM on the database server (~5-10 MB each).
+PostgreSQL accepts 100 connections by default. You can raise that, but each connection is a separate process that uses several MB of RAM, and a few hundred active ones slow the server down.
 
 With 10 web servers, each maintaining a connection pool of 20 connections, that's 200 connections. Add read replicas, background workers, analytics queries — you can easily exceed the connection limit.
 
@@ -141,9 +123,7 @@ With PgBouncer:
   10 web servers × 20 connections → PgBouncer → 50 database connections (real)
 ```
 
-PgBouncer can reduce the number of real database connections by 4-10x, which can postpone a database scaling crisis by months or years.
-
----
+In this mode, called transaction pooling, a connection is only yours until the transaction ends. Anything that belongs to a session, such as `SET` or advisory locks, stops working as expected.
 
 ## Stateless Services and the Twelve-Factor App
 
@@ -153,14 +133,12 @@ Your web application should be a pure function of its inputs (the HTTP request +
 
 This is because horizontally-scaled services can be killed and restarted at any time. Auto-scalers add and remove instances based on load. If an instance holds state, that state is lost when the instance is removed.
 
-The **Twelve-Factor App** methodology (originally from Heroku) codifies this:
+The **Twelve-Factor App** methodology (originally from Heroku) codifies this. Five of its rules matter most here:
 1. **Store config in environment variables** (not in code)
 2. **Treat backing services as attached resources** (database URLs, cache endpoints — all configurable)
 3. **Export services via port binding** (the app is self-contained)
 4. **Scale out via processes** (add more instances, don't make instances bigger)
 5. **Disposability**: Instances can be started and stopped quickly
-
----
 
 ## Auto-Scaling: Responding to Load Automatically
 
@@ -177,8 +155,6 @@ Metrics:
 
 **Predictive scaling**: If your traffic follows a predictable pattern (high during business hours, low at night), pre-scale before the traffic arrives rather than reacting to it. AWS and GCP both support scheduled scaling policies.
 
----
-
 ## The Honest Scaling Hierarchy
 
 When facing a performance problem, work through this hierarchy before reaching for distributed complexity:
@@ -187,7 +163,7 @@ When facing a performance problem, work through this hierarchy before reaching f
 
 2. **Add an index**: Database queries that do full table scans can often be fixed by adding an appropriate index. Massive impact, minimal effort.
 
-3. **Add caching**: A Redis cache in front of your database can handle 100x the read traffic.
+3. **Add caching**: If 95% of reads hit the cache, the database only sees one read in twenty.
 
 4. **Vertical scaling**: Get a bigger machine. More RAM, faster CPU, faster disk. This works up to a point and is operationally simpler than distributing.
 

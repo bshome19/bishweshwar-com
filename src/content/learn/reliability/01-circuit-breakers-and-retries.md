@@ -1,28 +1,21 @@
 ---
 id: reliability-circuit-breakers-retries
-title: "How Systems Fail (And How They Recover)"
+title: "How systems fail and recover"
+description: "How one slow service takes down the rest, and how timeouts, circuit breakers, retries and bulkheads stop it."
 track: reliability
-module: failure-patterns
 level: advanced
-duration: 25
 prerequisites: [distributed-systems-cap-pacelc]
 concepts: [circuit-breaker, retry, exponential-backoff, timeout, cascading-failures, bulkhead, graceful-degradation]
-tags: [advanced, reliability, circuit-breaker, retries, timeouts, cascading-failures]
-interactive:
-  type: circuit-breaker-simulator
-  enabled: true
+tags: [reliability, circuit-breaker, retries, timeouts, cascading-failures]
+simulator: failover
 order: 1
 ---
-
-# How Systems Fail (And How They Recover)
 
 The question isn't whether your system will fail. It will fail. The question is *how it fails* — whether it fails catastrophically, taking everything down with it, or whether it fails gracefully, degrading predictably while maintaining core functionality.
 
 The difference between these two failure modes isn't luck or hardware. It's design.
 
 This lesson is about the patterns that make the difference: how services detect that their dependencies are failing, how they protect themselves from cascading failures, and how they recover when their dependencies come back.
-
----
 
 ## The Cascade: How Small Failures Become Big Ones
 
@@ -34,7 +27,7 @@ Service B starts having trouble. Maybe its database is under heavy load. Its res
 
 Service A is making calls to Service B and waiting. Those calls are slow (3 seconds instead of 20ms). Service A is using a thread pool to handle requests — say, 100 threads. Each thread that's waiting for a slow Service B response is blocked for 3 seconds instead of 20ms.
 
-At the old response time (20ms), 100 threads could handle 100,000 requests over 20 seconds. At the new response time (3000ms), 100 threads can only handle ~33 requests over the same time.
+At the old response time (20ms), 100 threads could handle 5,000 requests per second. At the new response time (3000ms), they can handle 33.
 
 Incoming requests start queuing. The queue grows. Memory fills up with queued requests. Service A starts running out of resources. Service A's response time increases too.
 
@@ -43,8 +36,6 @@ Now, Service A's upstream caller — Service C — is seeing slow responses from
 A single slow dependency has caused a **cascading failure** that propagates through the entire system. Service B was slow, not down. Service A handled it by waiting, not by failing fast. The waiting caused resource exhaustion. The resource exhaustion cascades.
 
 This is why **a slow response is often worse than no response**. A failed request frees resources immediately. A slow response holds resources for seconds.
-
----
 
 ## Timeouts: The First Line of Defense
 
@@ -64,13 +55,11 @@ def get_user_preferences(user_id):
         return DEFAULT_PREFERENCES
 ```
 
-If Service B is slow, the timeout triggers after 500ms, not 3000ms. Your thread is released. Your resources aren't exhausted. The slowness doesn't cascade.
+If Service B is slow, the timeout triggers after 500ms, not 3000ms. (In this library it limits the wait for a connection and for each piece of the response. A server that sends one byte at a time can still take longer.) Your thread is released. Your resources aren't exhausted. The slowness doesn't cascade.
 
 **But timeouts alone aren't enough**. Every call to Service B still takes 500ms to timeout. If Service B is having a bad time, you're spending 500ms on every request, accumulating timeout errors. You're still doing the work of sending requests to a service that's clearly not responding.
 
 What you need is a way to detect when a dependency is in a failed state and *stop calling it entirely* until it recovers. That's the circuit breaker.
-
----
 
 ## The Circuit Breaker Pattern
 
@@ -121,8 +110,7 @@ class CircuitBreaker:
         
         try:
             result = func(*args, **kwargs)
-            if self.state == "HALF-OPEN":
-                self.reset()  # Recovery confirmed
+            self.reset()  # Only failures in a row count
             return result
         except Exception as e:
             self.record_failure()
@@ -139,11 +127,11 @@ class CircuitBreaker:
         self.failure_count = 0
 ```
 
+This version shows the idea. A real one also needs a lock, must let only one request through while half-open, and should ignore errors that say nothing about the health of the service, such as a 404.
+
 The circuit breaker turns a "wait and fail slowly" pattern into a "fail fast and try again later" pattern. When Service B is having trouble, Service A stops hammering it with requests (which would make its recovery harder) and starts returning fast fallbacks.
 
 **The critical behavior**: when Service B starts recovering, the circuit breaker's HALF-OPEN state allows it to gently probe whether the service is ready. One request, not a thousand.
-
----
 
 ## Retries: The Right Way and the Wrong Way
 
@@ -184,9 +172,9 @@ def call_with_retry(func, max_retries=3, base_delay=0.1):
 
 **Full jitter** adds randomness. Without jitter, all clients retry at exactly the same exponential intervals. If 1000 clients backed off for 400ms, they all retry simultaneously at 400ms — another thundering herd. With full jitter, each client waits a random amount in the range [0, 400ms], spreading the load.
 
-**Only retry idempotent operations**: Retrying a GET request is safe. Retrying a POST that creates an order might create two orders. Make write operations idempotent (safe to call multiple times) before retrying them — use idempotency keys so the server can detect and deduplicate duplicate requests.
+**Retry in one place**: If three layers each try 3 times, one user request can become 27 calls to the service at the bottom. Let one layer retry, and stop retrying when more than a small share of requests, say 10%, are retries.
 
----
+**Only retry idempotent operations**: Retrying a GET request is safe. Retrying a POST that creates an order might create two orders. Make write operations idempotent (safe to call multiple times) before retrying them — use idempotency keys so the server can detect and deduplicate duplicate requests.
 
 ## Graceful Degradation: Serving Something Instead of Nothing
 
@@ -209,8 +197,6 @@ Option 2 is almost always better. Users prefer degraded functionality to no func
 The pattern is: **identify which features depend on which services, and design fallbacks for each service failure mode**.
 
 This requires upfront design thought: "what does this page/feature look like if the recommendation service is down? If the preferences service is down? If the search ranking service is down?" The answers become your fallback behaviors.
-
----
 
 ## Bulkheads: Containing the Blast Radius
 
@@ -236,8 +222,6 @@ def handle_request():
 
 Bulkheads are also used at the network level (separate connection pools per dependency) and at the infrastructure level (separate server clusters for critical vs non-critical workloads).
 
----
-
 ## Putting It Together: The Layered Defense
 
 A resilient service implements multiple layers of protection:
@@ -251,6 +235,4 @@ A resilient service implements multiple layers of protection:
 
 These aren't alternative approaches — they work together. The circuit breaker prevents you from calling a failing dependency. The timeout prevents indefinite waits when the circuit breaker is HALF-OPEN. Exponential backoff prevents retry storms when the circuit opens and closes rapidly. Bulkheads limit the damage even before the circuit breaker trips. Graceful degradation ensures users still get something.
 
-None of these are complex. Each is a simple mechanism. Their power comes from composition.
-
-In the next lesson, we'll look at the other side of reliability: how to measure it. What is an SLO? What is an error budget? How do you talk about reliability in a way that leads to good engineering decisions?
+None of these are complex on their own.

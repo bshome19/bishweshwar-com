@@ -1,28 +1,20 @@
 ---
 id: security-zero-trust-mtls
-title: "Security as a Systems Problem: Trust, Boundaries, and Verification"
+title: "Trust, boundaries and verification"
+description: "Zero trust, mutual TLS, least privilege and defence in depth, seen as system design."
 track: security
-module: security-architecture
 level: advanced
-duration: 22
 prerequisites: [networking-dns-tls]
 concepts: [zero-trust, mtls, trust-boundaries, defense-in-depth, encryption, least-privilege, supply-chain]
-tags: [advanced, security, zero-trust, mtls, encryption, trust-boundaries]
-interactive:
-  type: security-model
-  enabled: true
+tags: [security, zero-trust, mtls, encryption, trust-boundaries]
 order: 1
 ---
-
-# Security as a Systems Problem: Trust, Boundaries, and Verification
 
 Security isn't a feature you bolt on at the end. It's a way of thinking about systems: **assume someone intelligent is actively trying to break them**.
 
 This isn't paranoia — it's engineering realism. Every internet-facing system is continuously probed by automated scanners. Every API endpoint is a potential attack surface. Every dependency you install is code you're trusting with your users' data.
 
 Understanding security as a systems design problem — not a checklist of vulnerabilities — is what separates systems that survive attacks from systems that don't know they've been compromised.
-
----
 
 ## The Old Model: Castle and Moat
 
@@ -33,8 +25,6 @@ This model is broken:
 - **Remote work** means employees access systems from untrusted networks.
 - **Supply chain attacks** mean malicious code can come from inside (a compromised npm package, a malicious Docker image).
 - **Lateral movement** means once an attacker gets past the perimeter (phishing, a compromised credential), they can move freely inside the network.
-
----
 
 ## Zero Trust: Verify Everything, Trust Nothing
 
@@ -47,8 +37,6 @@ Zero Trust is not a product. It's a design principle: **never trust, always veri
 2. **Least privilege access**: Every identity gets the minimum permissions needed for its function. A service that reads user profiles doesn't get write access to billing data.
 
 3. **Assume breach**: Design your system so that a compromised component can't compromise everything. Limit blast radius through segmentation and encryption.
-
----
 
 ## mTLS: Mutual Authentication Between Services
 
@@ -68,8 +56,6 @@ In a microservices architecture, each service gets its own certificate. When Ser
 
 **Certificate management** at scale requires automation: short-lived certificates (rotated every 24 hours), automatic renewal, and a certificate authority (CA) that issues and revokes certificates. Service meshes (Istio, Linkerd) automate mTLS between all services automatically.
 
----
-
 ## Defense in Depth: Multiple Layers
 
 No single security measure is sufficient. Defense in depth means multiple independent layers, each of which must be compromised for an attack to succeed:
@@ -86,8 +72,6 @@ No single security measure is sufficient. Defense in depth means multiple indepe
 
 Each layer independently limits what an attacker can do, even if other layers are compromised.
 
----
-
 ## Practical Security Patterns
 
 **Secrets management**: Never hardcode secrets (API keys, database passwords) in code or configuration files. Use a secrets manager (HashiCorp Vault, AWS Secrets Manager) that provides secrets at runtime, rotates them automatically, and audits access.
@@ -98,6 +82,4 @@ Each layer independently limits what an attacker can do, even if other layers ar
 
 **Dependency scanning**: Your application depends on hundreds of libraries. Each is potential attack surface. Automate dependency scanning (Dependabot, Snyk, Trivy) to detect known vulnerabilities in your dependencies.
 
-**Rate limiting**: Prevents brute-force attacks on authentication endpoints. After 10 failed login attempts, lock the account or add progressive delays.
-
-Security is a practice, not a destination. In the next lesson, we'll go deeper into authentication and authorization — how identity systems work, why JWT tokens are used (and misused), and the OAuth 2.0 flows that power "Sign in with Google."
+**Rate limiting**: Prevents brute-force attacks on authentication endpoints. After a few failed login attempts, make each further attempt wait longer. Be careful with locking accounts: then anyone can lock out your users on purpose.

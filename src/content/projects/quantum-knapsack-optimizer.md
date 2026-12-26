@@ -1,44 +1,39 @@
 ---
-title: "Quantum Genetic Algorithm for Knapsack Optimization"
-description: "Implementation of a Quantum Genetic Algorithm (QGA) combining qubit chromosome representations and quantum rotation gates to solve the NP-hard 0-1 Knapsack problem."
+title: "Quantum genetic algorithm for the knapsack problem"
+description: "A search algorithm that borrows the idea of qubits to pack a knapsack, from my master's studies. You can run a version of it here."
 status: "completed"
-technologies: ["Python", "Quantum Computing", "Evolutionary Algorithms", "Combinatorial Optimization", "NumPy"]
-github: "https://github.com/bshome19"
+category: "Optimization"
+technologies: ["Python", "NumPy", "Evolutionary algorithms"]
 featured: true
-category: "Quantum Computing"
-metrics: [
-  "Linear superposition qubit chromosomes",
-  "Quantum rotation gate operator U(Δθ)",
-  "Significant population reduction vs classical GA",
-  "Higher resistance to local deceptive extrema"
-]
 order: 2
 ---
 
-## Overview
+## The problem
 
-The **0-1 Knapsack Problem** is a canonical NP-hard combinatorial optimization challenge: select a subset of $n$ items with associated weights and values such that total value is maximized without exceeding capacity $W$.
+You have a set of items, each with a weight and a value, and a bag that holds a limited weight. Which items give the most value? With 50 items there are more than $10^{15}$ combinations, so trying them all is not an option.
 
-This project implements a **Quantum-Inspired Genetic Algorithm (QGA)** in Python, fusing the probabilistic superposition properties of qubits with evolutionary search mechanics.
+## The idea
 
-## Architecture & Principles
+A classical genetic algorithm keeps a population of candidate solutions, each a string of zeros and ones. This one stores an angle for every item instead. The angle sets the chance that the item is taken:
 
-### Qubit Chromosome Encoding
-Each chromosome consists of $n$ qubits. Each qubit state is represented by a pair of complex probability amplitudes $(\alpha_i, \beta_i)$:
+$$
+P(x_i = 1) = \sin^2 \theta_i
+$$
 
-$$|\psi_i\rangle = \alpha_i |0\rangle + \beta_i |1\rangle, \quad |\alpha_i|^2 + |\beta_i|^2 = 1$$
+That is how a qubit behaves when you measure it. In each round the algorithm:
 
-A chromosome with $n$ qubits simultaneously embodies $2^n$ configurations before measurement, giving the algorithm implicit quantum parallelism.
+1. draws a solution from every set of angles
+2. scores it, and remembers the best one so far
+3. turns each angle a little toward that best solution
 
-### Quantum Rotation Gate Operator
-Rather than relying on disruptive classical crossover operators, the population evolves using a **Quantum Rotation Gate**:
+At first every item has an even chance. Over time the angles lean toward good choices, but never become certain, so the search can still change its mind.
 
-$$\begin{bmatrix} \alpha_i' \\ \beta_i' \end{bmatrix} = \begin{bmatrix} \cos(\Delta \theta_i) & -\sin(\Delta \theta_i) \\ \sin(\Delta \theta_i) & \cos(\Delta \theta_i) \end{bmatrix} \begin{bmatrix} \alpha_i \\ \beta_i \end{bmatrix}$$
+## What it is not
 
-The rotation step $\Delta \theta$ directs the qubit amplitude vector toward the currently discovered global best individual, while retaining sufficient quantum uncertainty to avoid premature convergence.
+It runs on an ordinary computer. It uses the mathematics of qubits as a way to describe probabilities, and gets no quantum speedup. "Quantum-inspired" is the accurate name.
 
-## Key Outcomes
+## Does it help?
 
-- Reduced required population size by over 80% compared to standard binary genetic algorithms.
-- Avoided trap states in non-convex fitness landscapes through probabilistic superposition sampling.
-- Laid the mathematical groundwork for porting evolutionary optimization to real quantum hardware simulators.
+For this site I wrote a second version in TypeScript, with a classical genetic algorithm next to it. Both may score the same number of solutions, and dynamic programming gives the exact answer to compare with. In my runs the quantum-inspired version ended slightly closer to the optimum with small populations, usually by less than one percentage point. With a population of 100 and little time, the classical one did better.
+
+[Run the comparison yourself](/labs/quantum/qga-knapsack/), or read [how the algorithm works](/blog/quantum-genetic-algorithm-knapsack/).

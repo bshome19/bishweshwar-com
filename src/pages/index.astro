@@ -1,31 +1,170 @@
 ---
+import FailoverDemo from '../components/sim/FailoverDemo.astro';
+import PostRows from '../components/PostRows.astro';
+import { JOBS } from '../data/resume';
+import { SIMULATOR_IDS } from '../data/simulators';
+import { SITE } from '../data/site';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import HeroSection from '../components/home/HeroSection.astro';
-import FeaturedWork from '../components/home/FeaturedWork.astro';
-import LearningHubPreview from '../components/home/LearningHubPreview.astro';
-import CareerAndWriting from '../components/home/CareerAndWriting.astro';
-import { SITE, EXPERIENCES } from '../data/site';
-import { getCollection } from 'astro:content';
+import '../styles/sim.css';
+import { getLessons, getPosts, getProjects, projectHref } from '../lib/content';
 
-const latestPosts = (await getCollection('blog', ({ data }) => !data.draft))
-  .sort((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime())
-  .slice(0, 3);
-
-const featuredProjects = (await getCollection('projects'))
-  .filter((p) => p.data.featured)
-  .sort((a, b) => a.data.order - b.data.order);
-
-const featuredLabs = (await getCollection('labs'))
-  .filter((l) => l.data.featured)
-  .sort((a, b) => a.data.order - b.data.order);
+const [projects, posts, lessons] = await Promise.all([getProjects(), getPosts(), getLessons()]);
+const others = projects.filter((p) => p.id !== 'rateshield');
 ---
 
-<BaseLayout title={SITE.title} description={SITE.description}>
-  <HeroSection />
+<BaseLayout>
+  <div class="container home">
+    <section class="hero">
+      <h1>Backend systems that keep working when something breaks</h1>
+      <div class="intro">
+        <p class="lead">
+          Senior software engineer in {SITE.location}, working in Go and Python. Previously at F5, and at IBM on the network
+          behind IBM Cloud VPC.
+        </p>
+        <p class="actions">
+          <a class="btn btn-primary" href="/resume/">Read my resume</a>
+          <a class="btn" href="/contact/">Contact me</a>
+        </p>
+      </div>
+    </section>
 
-  <FeaturedWork featuredProjects={featuredProjects} featuredLabs={featuredLabs}>
-    <LearningHubPreview />
-  </FeaturedWork>
+    <section class="demo" aria-labelledby="demo-title">
+      <div class="demo-text">
+        <h2 id="demo-title">Take Redis down and see what happens</h2>
+        <p>
+          Four servers share a limit of 8 requests a second, and 12 arrive. Each mark is one request. This is a small model of
+          how <a href="/projects/rateshield/">RateShield</a>, my open-source rate limiter for Go, handles an outage.
+        </p>
+      </div>
+      <FailoverDemo />
+    </section>
 
-  <CareerAndWriting experiences={EXPERIENCES.slice(0, 3)} latestPosts={latestPosts} />
+    <section class="section">
+      <h2>Projects</h2>
+      <div class="flagship">
+        <h3><a href="/projects/rateshield/">RateShield</a></h3>
+        <p>
+          Rate limiting for Go services that keeps working when Redis goes down. Four algorithms, middleware for five
+          frameworks, no dependencies in the core module, and about 60 ns a check across many keys.
+        </p>
+      </div>
+      <ul class="rows">
+        {
+          others.map((project) => (
+            <li>
+              <h3 class="title">
+                <a href={projectHref(project)}>{project.data.title}</a>
+              </h3>
+              <p>{project.data.description}</p>
+              <p class="aside">{project.data.technologies.slice(0, 3).join(', ')}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="section">
+      <h2>Experience</h2>
+      <ul class="rows">
+        {
+          JOBS.map((job) => (
+            <li>
+              <h3 class="title">
+                {job.role}, {job.company}
+              </h3>
+              <p>{job.summary}</p>
+              <p class="aside">
+                {job.start} – {job.end}
+              </p>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="more"><a href="/experience/">What I did in each role</a></p>
+    </section>
+
+    <section class="section">
+      <h2>Writing</h2>
+      <PostRows posts={posts.slice(0, 3)} level={3} />
+      <p class="more"><a href="/blog/">All posts</a></p>
+    </section>
+
+    <section class="section">
+      <h2>Learn system design</h2>
+      <p class="lead">
+        I also write free lessons. There are {lessons.length} so far, from how memory works to surviving the loss of a region,
+        with {SIMULATOR_IDS.length} simulators like the one above.
+      </p>
+      <p class="actions more">
+        <a class="btn" href="/learn/">Browse the lessons</a>
+        <a class="btn" href="/learn/playground/">Try the simulators</a>
+      </p>
+    </section>
+  </div>
 </BaseLayout>
+
+<style>
+  .home {
+    padding-block: clamp(2rem, 5vw, 4rem) 2rem;
+  }
+
+  .hero {
+    display: grid;
+    gap: 1.5rem 4rem;
+  }
+
+  .hero h1 {
+    font-size: clamp(2.2rem, 1.2rem + 4vw, 4.1rem);
+    line-height: 1.04;
+    max-width: 17em;
+  }
+
+  .intro {
+    display: grid;
+    gap: 1.2rem;
+  }
+
+  .demo {
+    margin-top: clamp(2rem, 5vw, 3.5rem);
+    padding: clamp(1.2rem, 3.5vw, 2.25rem);
+    display: grid;
+    gap: 1.5rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+  }
+
+  .demo-text p {
+    margin-top: 0.4rem;
+    max-width: 46rem;
+    color: var(--text-secondary);
+  }
+
+  .flagship {
+    margin-bottom: 1.75rem;
+    max-width: 46rem;
+  }
+
+  .flagship h3 {
+    font-size: clamp(1.8rem, 1.4rem + 1.5vw, 2.5rem);
+    font-stretch: 88%;
+  }
+
+  .flagship p {
+    margin-top: 0.4rem;
+    font-size: 1.15rem;
+    color: var(--text-secondary);
+  }
+
+  .more {
+    margin-top: 1.2rem;
+  }
+
+  @media (min-width: 62rem) {
+    .intro {
+      grid-template-columns: minmax(0, 40rem) auto;
+      justify-content: space-between;
+      align-items: end;
+    }
+  }
+</style>

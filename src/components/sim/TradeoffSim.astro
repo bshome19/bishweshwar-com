@@ -1,0 +1,99 @@
+---
+import Sim from './Sim.astro';
+
+const { level } = Astro.props as { level?: 2 | 3 };
+
+const scenarios = [
+  {
+    question: 'A user changes their profile picture. Millions of others may see it.',
+    options: [
+      {
+        choice: 'Save it in the nearest region and copy it to the others afterwards',
+        result:
+          'A good fit. The upload is quick and still works if another region is unreachable. Some people see the old picture for a few seconds, which costs nothing.',
+      },
+      {
+        choice: 'Wait until every region has the new picture',
+        result:
+          'A poor fit. Each upload waits for the slowest region, often hundreds of milliseconds. If one region is cut off, nobody can change their picture. You pay all that for freshness nobody asked for.',
+      },
+    ],
+  },
+  {
+    question: 'A customer sends money from one account to another.',
+    options: [
+      {
+        choice: 'Use one transaction, confirmed by a majority of replicas',
+        result:
+          'A good fit. It is slower, and the side of a network split without a majority must refuse transfers. A refused transfer can be retried. Money spent twice is much harder to undo.',
+      },
+      {
+        choice: 'Update the balance in memory and save it a moment later',
+        result:
+          'A poor fit. If the machine fails before it saves, a confirmed transfer disappears. The speed is real, but no customer would accept the deal.',
+      },
+    ],
+  },
+  {
+    question: 'A game shows the top 100 players while scores change thousands of times a second.',
+    options: [
+      {
+        choice: 'Keep the ranking in a sorted set in memory, and the scores in a database',
+        result:
+          'A good fit. Updates and rank lookups take logarithmic time. If the memory store restarts, you rebuild the ranking from the database.',
+      },
+      {
+        choice: 'Sort the scores table on every request',
+        result:
+          'It depends. With an index, reading the top 100 is cheap. Finding the rank of one player means counting everyone above them, and that gets slower as the game grows.',
+      },
+    ],
+  },
+];
+---
+
+<Sim sim="tradeoffs" level={level}>
+  <Fragment slot="intro">Decide what you would do, then open an option to see what it costs.</Fragment>
+  {
+    scenarios.map(({ question, options }) => (
+      <div class="scenario">
+        <p>
+          <strong>{question}</strong>
+        </p>
+        {options.map(({ choice, result }) => (
+          <details>
+            <summary>{choice}</summary>
+            <p>{result}</p>
+          </details>
+        ))}
+      </div>
+    ))
+  }
+</Sim>
+
+<style>
+  .scenario {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  details {
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+  }
+
+  summary {
+    padding: 0.6rem 1rem;
+    cursor: pointer;
+  }
+
+  summary:hover {
+    background: var(--bg-surface-hover);
+  }
+
+  details p {
+    padding: 0.2rem 1rem 0.9rem;
+    max-width: 42rem;
+    color: var(--text-secondary);
+  }
+</style>

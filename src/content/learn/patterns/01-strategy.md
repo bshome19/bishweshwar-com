@@ -1,26 +1,18 @@
 ---
 id: patterns-strategy
-title: "Design Patterns: Solutions That Emerged from Real Pain"
+title: "Design patterns you will use"
+description: "Strategy, factory, observer and decorator: the problem each one solves, and when to leave it out."
 track: patterns
-module: behavioral-patterns
 level: beginner
-duration: 20
 prerequisites: []
 concepts: [strategy-pattern, factory-pattern, template-method, observer-pattern, design-patterns]
-tags: [beginner, patterns, strategy, factory, behavioral-patterns]
-interactive:
-  type: pattern-refactor
-  enabled: true
+tags: [patterns, strategy, factory, behavioral-patterns]
 order: 1
 ---
 
-# Design Patterns: Solutions That Emerged from Real Pain
-
 Design patterns have an unfair reputation. They're taught as a catalog — "here are 23 patterns, memorize them" — which makes them feel like academic jargon. Engineers either cargo-cult them everywhere (StrategyFactoryBuilderAdapterProxyManager) or dismiss them entirely ("patterns are over-engineering").
 
-Both extremes miss the point. Every design pattern is a **solution to a recurring problem**. The pattern exists because enough engineers ran into the same problem and converged on the same shape of solution. Understanding the *problem* each pattern solves makes the pattern obvious, memorable, and impossible to misuse.
-
----
+Both extremes miss the point. Every design pattern is a **solution to a recurring problem**. The pattern exists because enough engineers ran into the same problem and converged on the same shape of solution. Once you understand the *problem*, the pattern is easy to remember and harder to misuse.
 
 ## The Strategy Pattern: When Behavior Needs to Vary
 
@@ -74,8 +66,6 @@ Adding a new payment method? Write a new class. Nothing existing changes. That's
 
 **When you need Strategy**: When you have multiple ways of doing the same thing, and the choice between them shouldn't be hardcoded.
 
----
-
 ## The Factory Pattern: When Object Creation Is Complex
 
 **The problem**: Creating an object requires complex logic, and you don't want that logic scattered everywhere an object is created.
@@ -115,8 +105,6 @@ db = DatabaseFactory.create(config)
 One place to change. One place to test. One place to add new database types.
 
 **Abstract Factory** goes one level further: a factory that creates families of related objects (e.g., a UI toolkit factory that creates buttons, text fields, and dropdowns — all matching a specific theme).
-
----
 
 ## The Observer Pattern: When Something Happens and Others Need to Know
 
@@ -164,9 +152,9 @@ class OrderService:
 
 Adding fraud detection? Just subscribe to "order_placed". OrderService doesn't change.
 
-**This pattern scales to distributed systems**: The in-process EventBus becomes Kafka or RabbitMQ. The concept is identical — publishers and subscribers, decoupled through events. Understanding the Observer pattern in code makes event-driven architecture intuitive.
+Decide what happens when a handler fails. In this version, one that raises an error stops all the handlers after it, although the order is already saved. Handlers also run one after another, so a slow one delays the response.
 
----
+**This pattern scales to distributed systems**: The in-process EventBus becomes Kafka or RabbitMQ. The concept is identical — publishers and subscribers, decoupled through events. Understanding the Observer pattern in code makes event-driven architecture intuitive.
 
 ## The Decorator Pattern: Adding Behavior Without Changing Code
 
@@ -221,8 +209,6 @@ Each decorator adds one concern. They compose freely. The original `UserReposito
 
 **This is how middleware works** in web frameworks: each middleware is a decorator around the request handler, adding authentication, logging, CORS, rate-limiting as composable layers.
 
----
-
 ## When to Use Patterns (and When Not To)
 
 **Use a pattern when you recognize the problem it solves.** If you have multiple interchangeable algorithms: Strategy. If you need to decouple event producers from consumers: Observer. If you need to add cross-cutting concerns: Decorator.
@@ -232,5 +218,3 @@ Each decorator adds one concern. They compose freely. The original `UserReposito
 **The litmus test**: Will this pattern make the code easier to change in the future? If yes, use it. If it just adds abstraction layers without a concrete benefit, skip it.
 
 Patterns are vocabulary, not requirements. They help you communicate ("this is a Strategy") and they help you recognize solutions quickly. But they're not goals — the goal is code that's correct, understandable, and changeable.
-
-In the next lesson, we'll cover distributed patterns — patterns that apply specifically to distributed systems: Circuit Breaker, Saga, CQRS, and the Outbox pattern. These are the patterns that emerge when your system spans multiple processes and networks.

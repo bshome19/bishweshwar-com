@@ -1,0 +1,27 @@
+---
+import { formatDate, postHref, type Post } from '../lib/content';
+
+interface Props {
+  posts: Post[];
+  level?: 2 | 3;
+}
+
+const { posts, level = 2 } = Astro.props;
+const Heading = level === 2 ? 'h2' : 'h3';
+---
+
+<ul class="rows">
+  {
+    posts.map((post) => (
+      <li>
+        <Heading class="title">
+          <a href={postHref(post)}>{post.data.title}</a>
+        </Heading>
+        <p>{post.data.description}</p>
+        <p class="aside">
+          <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
+        </p>
+      </li>
+    ))
+  }
+</ul>

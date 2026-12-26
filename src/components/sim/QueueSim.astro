@@ -1,0 +1,77 @@
+---
+import Choice from './Choice.astro';
+import Range from './Range.astro';
+import Sim from './Sim.astro';
+
+const { level } = Astro.props as { level?: 2 | 3 };
+---
+
+<Sim sim="queue-backpressure" level={level}>
+  <Fragment slot="intro">
+    Producers write to a queue with 6 partitions and room for 20,000 messages. Watch the backlog over a minute.
+  </Fragment>
+  <Fragment slot="controls">
+    <Range id="q-in" name="producer" label="Arriving" min={200} max={2400} step={100} value={1200} unit=" a second" />
+    <Range id="q-out" name="consumer" label="Each consumer handles" min={50} max={400} step={50} value={200} unit=" a second" />
+    <Range id="q-n" name="consumers" label="Consumers" min={1} max={10} value={4} />
+    <Choice
+      id="q-policy"
+      name="policy"
+      label="When the queue is full"
+      options={{ reject: 'Reject new messages', drop: 'Drop messages', unbounded: 'Keep growing' }}
+    />
+  </Fragment>
+  <dl class="figures">
+    <div><dt>Backlog after a minute</dt><dd data-out="depth"></dd></div>
+    <div><dt>Wait for a new message</dt><dd data-out="delay"></dd></div>
+    <div><dt data-out="lostLabel">Rejected</dt><dd data-out="lost"></dd></div>
+  </dl>
+  <figure>
+    <div class="columns" data-out="chart" aria-hidden="true"></div>
+    <figcaption class="muted" data-out="caption"></figcaption>
+  </figure>
+  <p class="sim-note" data-out="note" aria-live="polite"></p>
+</Sim>
+
+<script>
+  import { runQueue, type OverflowPolicy } from '../../lib/sim/queue';
+  import { bindSim, integer } from '../../lib/sim/ui';
+
+  bindSim('queue-sim', (v, sim) => {
+    const partitions = 6;
+    const consumers = Number(v.consumers);
+    const producerRate = Number(v.producer);
+    const result = runQueue({
+      producerRate,
+      consumerRate: Number(v.consumer),
+      consumers,
+      partitions,
+      capacity: 20_000,
+      policy: v.policy as OverflowPolicy,
+      seconds: 60,
+    });
+    const top = Math.max(20_000, ...result.depth);
+    sim.out('depth', integer(result.depth.at(-1)!));
+    sim.out('delay', `${result.finalDelay.toFixed(1)} s`);
+    sim.out('lostLabel', v.policy === 'drop' ? 'Dropped' : 'Rejected');
+    sim.out('lost', integer(result.dropped + result.rejected));
+    sim.out('caption', `Messages waiting, second by second. The top of the chart is ${integer(top)}.`);
+    sim.part('chart').replaceChildren(
+      ...result.depth.map((depth, s) => {
+        const column = document.createElement('span');
+        column.title = `${s + 1} s: ${integer(depth)} waiting`;
+        const fill = document.createElement('i');
+        fill.style.height = `${(depth / top) * 100}%`;
+        column.append(fill);
+        return column;
+      }),
+    );
+    const notes = [`Consumers can handle ${integer(result.drainRate)} a second and ${integer(producerRate)} arrive.`];
+    if (consumers > partitions) notes.push(`${consumers - partitions} of them sit idle, because a partition has one consumer.`);
+    if (producerRate <= result.drainRate) notes.push('They keep up, so nothing waits for long.');
+    else if (v.policy === 'reject') notes.push('Once the queue is full, producers are told to slow down. That is backpressure.');
+    else if (v.policy === 'drop') notes.push('Once the queue is full, messages are lost and the producer does not know.');
+    else notes.push('The backlog grows for as long as this lasts, and so does the wait.');
+    sim.out('note', notes.join(' '));
+  });
+</script>

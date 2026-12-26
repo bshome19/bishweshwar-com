@@ -1,122 +1,93 @@
 ---
-title: "Multi-Tier Failover in Distributed Rate Limiting Systems"
-description: "Designing zero-downtime distributed rate limiters: handling Redis cluster network partitions, graceful degradation to sharded memory, and consensus recovery."
-pubDate: 2024-05-18
+title: "Keeping rate limits when Redis goes down"
+description: "Letting everything through is risky and blocking everything is worse. Here is the third option, and what it cannot promise."
+pubDate: 2026-09-20
+updatedDate: 2026-12-26
 category: "distributed-systems"
-tags: ["distributed-systems", "fault-tolerance", "redis", "concurrency", "go", "high-availability"]
-featured: true
-canonicalUrl: "https://www.bishweshwar.com/blog/multi-tier-failover-distributed-rate-limiting"
-readingTime: "7 min read"
+tags: ["redis", "circuit-breaker", "rate-limiting", "go"]
 ---
 
-In distributed architectures, rate limiters are critical to maintaining service level objectives (SLOs) and guarding backend microservices from overload. The standard industry pattern deploys rate limiting middleware backed by a shared distributed cache, most commonly **Redis**.
+If your API runs on several servers, its rate limits probably live in Redis. All servers count in one place, so a client cannot get around the limit by reaching a different server.
 
-However, relying strictly on a central Redis cluster creates a single point of operational risk:
+That makes Redis part of every request. So what should happen when it stops answering?
 
-- What occurs during a Redis cluster node failover or network partition?
-- What happens if transient network jitter spikes round-trip latency from 1ms to 250ms?
-- If the store becomes unreachable, should the gateway **fail open** (admitting traffic) or **fail closed** (rejecting all requests)?
+## The two easy answers
 
-In mission-critical infrastructure, neither extreme is acceptable. Failing open leaves databases vulnerable to catastrophic cascades, while failing closed turns a cache hiccup into a total customer-facing outage.
+**Let everything through.** This is called failing open. Your users notice nothing, but you have no limits at the moment your system is already in trouble. For a login page, it also means that an attacker who can disturb Redis can guess passwords freely.
 
-In this article, we analyze the design of **multi-tier failover architectures** that provide graceful degradation and self-healing recovery.
+**Block everything.** This is failing closed. The limit holds, but a problem in a counter has now taken down the whole API.
 
----
+Each is right for some endpoints. Failing closed is a sensible choice for logins and password resets. For everything else, there is something better.
 
-## 1. The Fallback Topology
+## Count locally
 
-To guarantee high availability without sacrificing rate-limiting safety, we employ a multi-tier storage hierarchy:
+Every server has memory of its own. When Redis is gone, each one can count the requests it sees and enforce part of the limit.
+
+The part matters. If the limit is 100 a minute and each of four servers allows 100, clients can get 400. So each server should allow
+
+$$
+\max\left(1, \left\lfloor \frac{\text{limit}}{\text{servers}} \right\rfloor\right)
+$$
+
+which is 25 here. In [RateShield](/projects/rateshield/), my rate limiter for Go, you set this with `FallbackScaleFactor: 0.25`.
+
+This assumes that the load balancer spreads each client evenly. If it sends all of a client's requests to one server, that client gets 25 during the outage, not 100. I think that is the right side to be wrong on.
+
+## Stop asking a dead server
+
+Suppose Redis does not refuse connections but hangs. Every request then waits for a timeout before it falls back to memory. The limits still work, but your API is now slow, and the waiting requests pile up.
+
+A circuit breaker solves this. It is a small state machine:
 
 ```
-                  ┌───────────────────────────────┐
-                  │      Incoming API Request     │
-                  └───────────────┬───────────────┘
-                                  │
-                                  ▼
-                  ┌───────────────────────────────┐
-                  │    Tier 1: Primary Redis      │
-                  │    (Atomic Distributed Lua)   │
-                  └───────┬───────────────┬───────┘
-                          │ OK            │ Timeout / Partition
-                          ▼               ▼
-                   [Apply Global   ┌───────────────────────────────┐
-                     Quotas]       │    Tier 2: Sharded In-Memory  │
-                                   │    (64-Shard Local Mutex)     │
-                                   └──────────────┬────────────────┘
-                                                  │
-                                                  ▼
-                                           [Apply Local Partition
-                                               Quota (Q/N)]
+              5 failures in a row
+   closed ───────────────────────────▶ open
+     ▲                                  │
+     │ 2 successes                      │ 5 seconds pass
+     │                                  ▼
+     └────────────────────────────  half-open
+                                 (one probe at a time;
+                                  a failure opens it again)
 ```
 
-### Tier 1: Distributed Global Enforcement
-When Redis is healthy, all gateway nodes coordinate via atomic Lua scripts to enforce accurate, cross-cluster rate quotas.
+While it is closed, requests go to Redis. After five failures in a row it opens, and requests go straight to memory. After five seconds it lets one request try Redis. Two good answers close it again.
 
-### Tier 2: Localized In-Memory Partition Guard
-When Tier 1 experiences connection timeouts, errors, or circuit breaker trips, the node transitions seamlessly to an in-process sharded memory engine. Each gateway node enforces an allocated slice of the total budget $Q / N$ (where $Q$ is the global limit and $N$ is the number of active gateway instances).
+The [failover lab](/labs/distributed-systems/failover-patterns/) lets you switch Redis off and watch four breakers do this.
 
----
+## Make the first failures short
 
-## 2. Circuit Breakers & Health Probing
-
-Naive fallback logic that attempts Redis on every single request during an outage will incur timeout penalties on every thread, rapidly exhausting goroutine pools.
-
-Instead, we wrap the primary store with an adaptive **Circuit Breaker**:
-
-1. **Closed State (Normal)**: All operations target Redis. Error counters are tracked in rolling time windows.
-2. **Open State (Tripped)**: When failure percentage exceeds threshold (e.g. 5% timeouts over 5 seconds), the circuit trips. Redis is bypassed entirely, and all traffic immediately routes to local memory without network latency.
-3. **Half-Open State (Probing)**: After a cooldown interval (e.g. 10 seconds), a small canary percentage of requests are dispatched to Redis. If canary requests succeed, the breaker resets to Closed; if they fail, the timer resets.
+The breaker needs five failures to open, and somebody waits for each of them. When I made Redis hang, the default settings of go-redis held each of those requests for five seconds. With 200 ms timeouts and no retries, they waited 0.2 seconds.
 
 ```go
-type FallbackStore struct {
-    primary   Store
-    secondary Store
-    breaker   *circuitbreaker.Breaker
-    onError   func(err error)
-}
-
-func (s *FallbackStore) Allow(ctx context.Context, key string, count int64) (Result, error) {
-    if s.breaker.Allow() {
-        res, err := s.primary.Allow(ctx, key, count)
-        if err == nil {
-            s.breaker.Success()
-            return res, nil
-        }
-        s.breaker.Failure()
-        if s.onError != nil {
-            s.onError(err)
-        }
-    }
-
-    // Gracefully degrade to Tier 2 local memory store
-    return s.secondary.Allow(ctx, key, count)
-}
+rdb := redis.NewClient(&redis.Options{
+	Addr:         "localhost:6379",
+	DialTimeout:  200 * time.Millisecond,
+	ReadTimeout:  200 * time.Millisecond,
+	WriteTimeout: 200 * time.Millisecond,
+	MaxRetries:   -1, // no retries
+})
 ```
 
----
+One thing must not count as a failure: a client that hangs up. If a canceled request counted, a few impatient users could open the breaker while Redis is perfectly healthy.
 
-## 3. Dynamic Quota Apportionment ($Q / N$)
+## What this cannot promise
 
-When degrading from global Redis to local memory, enforcing the original global quota $Q$ locally on every node could permit up to $N \times Q$ total requests across $N$ instances.
+**The switch is not exact.** Memory starts empty. A client that had used up its limit in Redis gets a small new allowance when the servers switch, and the same can happen on the way back.
 
-To maintain cluster-wide protection during a partition:
-- Nodes track the active cluster size $N$ via heartbeats or service discovery.
-- The local fallback limit is scaled down to:
-  
-  $$L_{\text{local}} = \max\left(1, \left\lfloor \frac{Q}{N} \cdot \delta \right\rfloor\right)$$
+**The number of servers is a setting.** If you scale from four servers to eight and forget to change the factor, you allow twice the limit during an outage. You could track the number of servers automatically, but that needs another shared system, which can also fail.
 
-  where $\delta \ge 1.0$ is an optional tolerance factor (e.g. $1.15$) to absorb minor load imbalance across nodes.
+**A partial failure looks strange.** If one server loses its connection to Redis and the others do not, that server limits by itself while the rest share. The total is then a bit over the limit.
 
----
+I can live with all three. The limit is roughly right during the outage and exact again afterwards, and nobody's request failed because of a counter.
 
-## 4. State Synchronization on Recovery
+## Test it by breaking it
 
-When Redis recovers and the circuit breaker transitions back to Closed:
-- Do not flush or wipe local memory abruptly; let key TTLs expire naturally.
-- Increment the primary store by the local consumption delta if exact audit compliance is mandatory, or allow standard sliding window decay to smooth out the transition boundary.
+A fallback you have never seen working is a guess. For RateShield I run two servers with a shared limit of 20, send 40 requests, and stop the real Redis between rounds:
 
----
+| Redis | Allowed |
+| :--- | ---: |
+| Running | 20 |
+| Stopped | 20 (10 by each server) |
+| Running again | 20 |
 
-## Conclusion
-
-Resilience is not the absence of failure, but the architectural ability to gracefully degrade when failure inevitably occurs. By combining centralized atomic coordination with decentralized sharded fallbacks, distributed systems achieve the gold standard: **maximum protection in the happy path, zero downtime in the catastrophic path.**
+You can [run the same demo](https://github.com/bshome19/rateshield/tree/main/examples/distributed) with Go and Docker.

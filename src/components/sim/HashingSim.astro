@@ -1,0 +1,58 @@
+---
+import Range from './Range.astro';
+import Sim from './Sim.astro';
+
+const { level } = Astro.props as { level?: 2 | 3 };
+---
+
+<Sim sim="consistent-hashing" level={level}>
+  <Fragment slot="intro">
+    10,000 keys are hashed onto a ring of servers. Change the number of servers to see how many keys have to move.
+  </Fragment>
+  <Fragment slot="controls">
+    <Range id="hash-nodes" name="nodes" label="Servers" min={2} max={8} value={4} />
+    <Range id="hash-vnodes" name="vnodes" label="Points per server" min={1} max={200} value={100} />
+  </Fragment>
+  <div class="bars" data-out="shares"></div>
+  <div>
+    <p data-out="moveTitle" style="font-weight: 600; margin-bottom: 0.5rem"></p>
+    <div class="bars" data-out="moved"></div>
+  </div>
+  <p class="sim-note" data-out="note" aria-live="polite"></p>
+</Sim>
+
+<script>
+  import { assign, assignModulo, countMoved } from '../../lib/sim/hashRing';
+  import { bindSim, drawBars, integer, percent } from '../../lib/sim/ui';
+
+  const keys = Array.from({ length: 10_000 }, (_, i) => `key-${i}`);
+  const servers = (count: number) => Array.from({ length: count }, (_, i) => `Server ${i + 1}`);
+
+  bindSim('hashing-sim', (v, sim) => {
+    const count = Number(v.nodes);
+    const points = Number(v.vnodes);
+    const nodes = servers(count);
+    const owners = assign(keys, nodes, points);
+    const held = nodes.map((node) => owners.filter((owner) => owner === node).length);
+    const largest = Math.max(...held);
+    drawBars(
+      sim.part('shares'),
+      nodes.map((label, i) => ({ label, share: held[i] / largest, text: `${integer(held[i])} keys` })),
+    );
+
+    const more = servers(count + 1);
+    const ring = countMoved(owners, assign(keys, more, points)) / keys.length;
+    const modulo = countMoved(assignModulo(keys, nodes), assignModulo(keys, more)) / keys.length;
+    sim.out('moveTitle', `Keys that move when you add server ${count + 1}`);
+    drawBars(sim.part('moved'), [
+      { label: 'Hash ring', share: ring, text: percent(ring) },
+      { label: 'hash % n', share: modulo, text: percent(modulo), mark: 'denied' },
+    ]);
+    const skew = largest / (keys.length / count);
+    sim.out(
+      'note',
+      `The busiest server holds ${skew.toFixed(2)} times its fair share. ` +
+        (points < 20 ? 'More points per server even this out.' : 'With this many points the load is fairly even.'),
+    );
+  });
+</script>

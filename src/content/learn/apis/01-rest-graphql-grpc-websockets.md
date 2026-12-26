@@ -1,28 +1,20 @@
 ---
 id: apis-rest-graphql-grpc-websockets
-title: "How Services Talk: REST, GraphQL, gRPC, and WebSockets"
+title: "REST, GraphQL, gRPC and WebSockets"
+description: "The problem each style was made to solve, what it costs, and how to choose."
 track: apis
-module: communication-styles
 level: beginner
-duration: 22
 prerequisites: [networking-dns-tls]
 concepts: [rest, graphql, grpc, websockets, sse, protocol-buffers, request-response, streaming]
-tags: [beginner, apis, rest, graphql, grpc, websockets, communication]
-interactive:
-  type: api-comparison
-  enabled: true
+tags: [apis, rest, graphql, grpc, websockets, communication]
 order: 1
 ---
-
-# How Services Talk: REST, GraphQL, gRPC, and WebSockets
 
 Every time two pieces of software need to communicate over a network, someone has to decide *how*. What format is the data in? Who initiates the conversation? How do you handle errors? What happens when one side is slow?
 
 These decisions are the API design problem. And while there are dozens of approaches, four dominate modern software: **REST**, **GraphQL**, **gRPC**, and **WebSockets**. Each was created to solve a specific pain point that the others handle poorly.
 
 Understanding *when* to use each one — not just *what* each one is — is the skill that matters.
-
----
 
 ## REST: The Default You Should Understand Before Moving Past
 
@@ -53,7 +45,7 @@ GET /posts/102/comments                → ...
 ...                                    → 10 more requests
 ```
 
-12 HTTP round-trips. On a mobile network with 100ms latency per round-trip, that's 1.2 seconds *just in network latency*, before any processing happens.
+12 HTTP requests. The app can send the comment requests in parallel, but only after the posts arrive. That still leaves at least two round-trips in a row, and on a network with 100ms latency, a client that sends them one by one waits 1.2 seconds.
 
 You could add a custom endpoint (`GET /users/42/feed`) that returns everything in one call. But that's a bespoke endpoint that breaks the clean resource model. Multiply this across every screen in your app, and you have an explosion of custom aggregation endpoints.
 
@@ -62,8 +54,6 @@ You could add a custom endpoint (`GET /users/42/feed`) that returns everything i
 **Under-fetching**: The user object includes `team_id: 7` but not the team name. You need another request to `GET /teams/7`. More round-trips.
 
 These problems led directly to the creation of GraphQL.
-
----
 
 ## GraphQL: Let the Client Ask for Exactly What It Needs
 
@@ -90,7 +80,7 @@ query {
 }
 ```
 
-One request. One response. The client gets exactly the fields it asked for — no over-fetching. Nested relationships are resolved in one round-trip — no N+1 problem.
+One request. One response. The client gets exactly the fields it asked for — no over-fetching. Nested relationships are resolved in one round-trip. The N+1 problem does not vanish, though. It moves to the server, where a naive resolver runs one database query per post. A batching layer such as DataLoader fixes that.
 
 **When GraphQL shines**: Mobile apps with limited bandwidth. Screens that aggregate data from multiple resources. Rapidly evolving UIs where different views need different subsets of the same data.
 
@@ -104,15 +94,13 @@ One request. One response. The client gets exactly the fields it asked for — n
 
 **Schema evolution**: Adding fields is easy. Removing or changing fields is hard — you need deprecation strategies because any client might be querying any field.
 
----
-
 ## gRPC: When Performance and Type Safety Matter
 
 **gRPC** (Google Remote Procedure Call) is designed for service-to-service communication where performance, type safety, and code generation matter more than human readability.
 
 The key differences from REST:
 
-**Protocol Buffers** instead of JSON: Data is serialized as a compact binary format, not human-readable text. A typical protobuf message is 3-10x smaller than the JSON equivalent.
+**Protocol Buffers** instead of JSON: Data is serialized as a compact binary format, not human-readable text. A protobuf message is usually smaller than the same data in JSON and faster to parse. How much depends on the data: numbers shrink a lot, long strings hardly at all.
 
 ```protobuf
 // user.proto
@@ -146,10 +134,8 @@ From this `.proto` file, gRPC generates client and server code in any supported 
 
 **Where gRPC has costs**:
 - Not browser-native: browsers can't make raw gRPC calls (you need gRPC-Web, a compatibility layer)
-- Binary format isn't human-debuggable: you can't `curl` a gRPC endpoint and read the response
-- Protobuf schema changes must be backward-compatible (adding fields is fine; removing or renumbering is not)
-
----
+- Binary format isn't readable by eye: you need a tool such as `grpcurl` instead of `curl`
+- Protobuf schema changes must be backward-compatible. Adding a field is fine. You can remove one if nobody needs it and you reserve its number. Never reuse or change a number
 
 ## WebSockets: When the Server Needs to Talk First
 
@@ -188,8 +174,6 @@ ws.send(JSON.stringify({ type: 'chat', text: 'Hello!' }));  // Client sends
 
 **Server-Sent Events (SSE)** are a simpler alternative when you only need server-to-client streaming (no bidirectional communication). SSE uses a regular HTTP connection, works with standard load balancers and CDNs, and auto-reconnects if the connection drops. It's the right choice for live dashboards and feeds where the client doesn't send data back.
 
----
-
 ## When to Use What: The Decision Framework
 
 | Scenario | Best Fit | Why |
@@ -204,5 +188,3 @@ ws.send(JSON.stringify({ type: 'chat', text: 'Hello!' }));  // Client sends
 **Most systems use multiple protocols**: REST for public APIs, gRPC between internal services, WebSockets for real-time features, SSE for live updates. Each has its niche.
 
 The mistake is reaching for the most complex option first. REST covers 80% of use cases well. Reach for GraphQL, gRPC, or WebSockets when you've identified the specific problem they solve and REST can't.
-
-In the next lesson, we'll dive deeper into API design details that matter enormously in production: idempotency (making operations safe to retry), versioning (evolving APIs without breaking clients), and pagination (handling large result sets efficiently).

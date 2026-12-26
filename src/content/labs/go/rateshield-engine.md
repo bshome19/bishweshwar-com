@@ -1,134 +1,70 @@
 ---
-title: "Sub-40ns Zero-Allocation Rate Limiting Engine"
-description: "A deep dive into high-throughput concurrency in Go: 64-shard FNV-1a mutex partitioning, zero heap allocations, and nanosecond latency guarantees."
+title: "Making a rate limiter fast without lying about it"
+description: "Why RateShield uses 64 locks, where the allocations went, and how a benchmark once told me something wrong."
 category: "go"
-status: "active"
-technologies: ["Go", "FNV-1a Hashing", "Mutex Sharding", "Escape Analysis", "Memory Profiling"]
+technologies: ["Go", "sync.Mutex", "hash/maphash", "go test -bench"]
 github: "https://github.com/bshome19/rateshield"
-featured: true
-order: 1
+simulator: rate-limiter
+order: 2
 ---
 
-## 1. Overview
+A rate limiter runs on every request, so it should cost next to nothing. These are notes from making the in-memory store of [RateShield](/projects/rateshield/) fast. The simulator above shows what the four algorithms decide. This page is about how quickly they do it.
 
-In high-velocity distributed gateways, rate limiters run on the critical path of every incoming request. Even a tiny 5µs overhead multiplied over 200,000 requests per second consumes an entire CPU core just performing boundary checks.
+## One lock is a queue
 
-This laboratory document details the architecture and low-level Go runtime optimizations that enable **RateShield** to achieve **~33 nanoseconds per decision** (~33ns Fixed Window / SWC, ~36ns Token Bucket multi-key) with **zero heap allocations (`0 B/op`)**.
+The obvious design is a map protected by a mutex. It is correct, and with one goroutine it is fast. With many, they all wait for the same lock, however different their keys are.
 
----
+A read-write lock does not help. Every check changes a counter, so every check is a write.
 
-## 2. The Problem: The Cost of Global Synchronization
+## 64 locks
 
-Under high concurrency, naive implementations guarding an in-memory map with a single `sync.RWMutex` suffer from severe CPU cache-line bouncing and serialization. When multiple OS threads attempt to read and write to a single synchronized memory location:
-- CPU cores invalidate their L1/L2 cache lines.
-- Goroutines are forced into `runtime.gopark`, triggering thread context switches.
-- Lock acquisition latency escalates exponentially from nanoseconds to tens of milliseconds.
-
----
-
-## 3. Theory & Mechanics: 64-Shard Partitioning
-
-To scale throughput linearly with CPU core counts, we partition state into $K = 64$ independent shards. Using a power-of-two shard count allows bitwise modulo masking (`hash & (numShards - 1)` which evaluates to `hash & 63` since $\text{numShards} = 64$, avoiding expensive division instructions):
-
-$$S_k = \text{FNV-1a}_{64}(\text{key}) \ \& \ (\text{numShards} - 1)$$
-
-Because each shard maintains its own `sync.Mutex` and is explicitly padded with `[48]byte` to fill a 64-byte CPU cache line (8 bytes mutex + 8 bytes map pointer + 48 bytes padding), concurrent callers with distinct client identifiers operate concurrently without blocking each other or causing false sharing across CPU cores.
-
----
-
-## 4. Architecture
-
-```
-                       Request (Key: "tenant:42")
-                                 │
-                                 ▼
-                     FNV-1a 64-bit Hash Function
-                                 │
-                   hash & (numShards - 1) (0-63)
-                                 │
-                 ┌───────────────┼───────────────┐
-                 ▼               ▼               ▼
-           Shard 0 Mutex   Shard 10 Mutex   Shard 63 Mutex
-            ([48]B pad)     ([48]B pad)      ([48]B pad)
-                 │               │               │
-                 ▼               ▼               ▼
-            Entry Data      Entry Data      Entry Data
-```
-
----
-
-## 5. Implementation: Zero-Allocation Stack Discipline
-
-To guarantee zero allocations, the Go compiler's escape analysis must prove that local evaluation variables never escape to the heap. RateShield achieves this via value receivers, stack-allocated result types, and context-cancellation guards:
+The store splits its keys over 64 shards, each a small map with its own mutex. A hash of the key picks the shard:
 
 ```go
-// 1. Shard with cache-line padding to prevent false sharing
-type Memory struct {
-    shards  [numShards]*shard
-    closeCh chan struct{}
-}
-
 type shard struct {
-    mu   sync.Mutex
-    data map[string]*memEntry
-    _    [48]byte // Mutex (8B) + map pointer (8B) = 16B; 64 - 16 = 48B padding
+	mu   sync.Mutex
+	data map[entryKey]*memEntry
+	_    [48]byte // fills the rest of a 64-byte cache line
 }
 
-// 2. Value-receiver returns keep evaluation result on caller's stack (0 B/op)
-type Result struct {
-    Allowed    bool
-    Remaining  int64
-    Limit      int64
-    ResetAfter time.Duration
-}
-
-// 3. AllowFast performs pre-lock context checks and stack-allocated evaluation
-func (m *Memory) AllowFast(ctx context.Context, key string, limit int64, window time.Duration) (Result, error) {
-    if err := ctx.Err(); err != nil {
-        return Result{}, err // Fail early without acquiring shard lock
-    }
-
-    shardIdx := fnv1a64(key) & (numShards - 1)
-    shard := m.shards[shardIdx]
-
-    shard.mu.Lock()
-    entry, exists := shard.data[key]
-    // In-place token refill calculation using time.Time and float64 tokens...
-    shard.mu.Unlock()
-
-    return Result{Allowed: true, Remaining: remaining, Limit: limit, ResetAfter: resetAfter}, nil
+func (m *Memory) getShard(key string) *shard {
+	idx := maphash.String(m.seed, key) & (numShards - 1)
+	return m.shards[idx]
 }
 ```
 
----
+Three details matter here:
 
-## 6. Benchmarks & Verification
+- **64 is a power of two**, so `& 63` replaces a division.
+- **The padding** keeps two shards out of the same cache line. Otherwise, locking one would slow down a core that uses its neighbour, although they share nothing.
+- **The hash has a random seed**, chosen when the program starts. An attacker cannot prepare keys that all land in one shard.
 
-Run on 12th Gen Intel(R) Core(TM) i5-12450H via `go test -bench=. -benchmem`:
+## No garbage
 
-```text
-Multi-Key Sharded Benchmarks (64 independent lock domains):
-BenchmarkTokenBucket_MultiKey-8          32754109        ~36.58 ns/op       0 B/op       0 allocs/op
-BenchmarkFixedWindow_MultiKey-8          36214580        ~32.62 ns/op       0 B/op       0 allocs/op
-BenchmarkSlidingWindowCounter_MultiKey-8 35890214        ~33.15 ns/op       0 B/op       0 allocs/op
-BenchmarkSlidingWindowLog_AllowFast-8      824102      ~1456.00 ns/op       0 B/op       0 allocs/op
+Allocating memory for each check would be slower, and would give the garbage collector work in proportion to your traffic. The result is a small struct returned by value, which stays on the stack. Benchmarks run with `-benchmem`, and the number of allocations per check is zero.
 
-Single-Key Contended Benchmarks (Worst-case single shard lock):
-BenchmarkTokenBucket_SingleKey-8          3894102       ~307.20 ns/op       0 B/op       0 allocs/op
-BenchmarkFixedWindow_SingleKey-8          4192841       ~285.40 ns/op       0 B/op       0 allocs/op
-BenchmarkSlidingWindowCounter_SingleKey-8 4560192       ~263.10 ns/op       0 B/op       0 allocs/op
-```
+## Results
 
-*Note: Multi-key benchmarks distribute requests across 64 independent shard lock domains, demonstrating best-case parallel throughput (over 30 million decisions/sec). Single-key benchmarks capture worst-case lock contention where all goroutines target the same key.*
+| Algorithm | 64 keys | One key |
+| :--- | ---: | ---: |
+| Token bucket | 62 ns | 199 ns |
+| Fixed window | 60 ns | 181 ns |
+| Sliding window counter | 61 ns | 184 ns |
+| Sliding window log | not measured | 850 ns |
 
-Memory profiles (`go tool pprof -alloc_space mem.pprof`) confirm zero heap allocations during sustained token bucket evaluation.
+Measured on an Apple M5 with Go 1.27 and 10 goroutines. Each number is the median of six runs.
 
----
+The second column is the one to worry about. If all traffic has the same key, sharding does nothing and everyone queues again.
 
-## 7. What I Learned
+## The number I got wrong
 
-- **Bitwise Shard Indexing**: Modulo masking `hash & (numShards - 1)` eliminates expensive CPU division cycles on every request.
-- **Cache-Line Alignment**: Inserting `[48]byte` padding on shard structs prevents false sharing across CPU cores when multiple goroutines write to adjacent shard mutexes.
-- **Value Receivers for Zero Allocation**: Returning `(Result, error)` value types via `AllowFast` / `AllowNFast` keeps data on the goroutine stack, completely bypassing the Go GC scavenger.
-- **Lock Granularity**: Fine-grained `sync.Mutex` per shard outperforms reader-writer locks and atomic CAS spinloops under write-heavy concurrent token updates.
-- **Context Cancellation Guards**: Checking `ctx.Err()` prior to acquiring shard locks prevents goroutine accumulation when clients drop connection or hit gateway timeouts.
+I first described RateShield as making 28 million decisions a second. The benchmark did say so, but it ran on all CPU cores, and the figure was their total. Read as the speed of one check, it was misleading.
+
+`b.RunParallel` divides the elapsed time by the operations of all goroutines together. If 10 of them each finish an operation in 300 ns, it reports about 30 ns per operation. That is a measure of throughput. Nobody's request takes 30 ns.
+
+What I do now:
+
+- say how many goroutines ran, and on which machine
+- show the case that looks bad next to the one that looks good
+- repeat the benchmark and give the median
+- compare with what surrounds it: next to a Redis round trip of half a millisecond, none of these numbers matter

@@ -1,20 +1,14 @@
 ---
 id: distributed-systems-consensus
-title: "How Distributed Systems Agree on Anything"
+title: "How distributed systems agree"
+description: "Quorums, Paxos and Raft: how a group of machines picks a leader and keeps one history when some of them crash."
 track: distributed-systems
-module: consensus
 level: advanced
-duration: 30
 prerequisites: [distributed-systems-cap-pacelc]
 concepts: [consensus, raft, paxos, leader-election, log-replication, split-brain, quorum]
-tags: [advanced, distributed-systems, consensus, raft, paxos, leader-election]
-interactive:
-  type: consensus-simulator
-  enabled: true
+tags: [distributed-systems, consensus, raft, paxos, leader-election]
 order: 2
 ---
-
-# How Distributed Systems Agree on Anything
 
 Here's a question that sounds almost philosophically simple:
 
@@ -29,8 +23,6 @@ And if one of the machines is temporarily disconnected from NTP, or has a broken
 This is a toy version of a much deeper problem: **how do distributed systems agree on the value of anything — not just time, but transactions, leaders, configurations, or data?**
 
 The answer is **consensus protocols**, and they're among the most elegant and hard-won results in computer science.
-
----
 
 ## Why Agreement Is Hard
 
@@ -60,8 +52,6 @@ If you want to tolerate 2 node failures, you need at least 5 nodes. Here's why:
 
 With 5 nodes and 2 failures, you have 3 nodes remaining. 3 is a majority of 5 (you need more than half). A majority can still agree among themselves, independently of the failed nodes. Without a majority requirement, failed nodes could cause a "split brain" — where different subsets of nodes think different things are true, and there's no way to know which subset is "correct."
 
----
-
 ## The Leader Approach: Simplify by Having One Authority
 
 The most practical approach to consensus is to designate one node as the **leader** and route all writes through it.
@@ -73,18 +63,16 @@ But: what if the leader fails?
 You need **leader election** — a process by which the remaining nodes agree on a new leader.
 
 And you need leader election to be correct. Specifically:
-- **Safety**: At most one leader at a time. Two leaders simultaneously is called a "split brain" and is catastrophic — they'd both accept writes, which would diverge.
+- **Safety**: At most one leader that can get anything done. Two leaders simultaneously is called a "split brain" and is catastrophic — they'd both accept writes, which would diverge.
 - **Liveness**: Eventually, a leader is elected. The system doesn't get stuck.
 
 Here's the cruel irony: electing a leader *is a consensus problem*. You need consensus to have a leader, but you need a leader to have consensus. It's turtles all the way down.
 
 This is why consensus algorithms are subtle — they need to bootstrap the agreement process from scratch, without a leader to coordinate, every time the leader fails.
 
----
-
 ## Paxos: The Original Consensus Algorithm
 
-**Paxos**, invented by Leslie Lamport in 1989 (published 1998), was the first practical consensus algorithm for crash-fault-tolerant systems.
+**Paxos**, invented by Leslie Lamport in 1989 (published 1998), was one of the first consensus algorithms for systems whose nodes can crash.
 
 It works in two phases:
 
@@ -98,15 +86,13 @@ It works in two phases:
 
 The protocol is safe because of the majority requirement: any two majorities overlap in at least one node. That overlapping node is the "witness" that ensures both majorities agree.
 
-Paxos is provably correct and has been used in systems like Google Chubby (their distributed lock service) and Apache ZooKeeper. But it has a reputation for being hard to understand and even harder to implement correctly. Lamport himself wrote a 2001 paper called "Paxos Made Simple" precisely because the original presentation was so difficult.
+Paxos is provably correct and has been used in systems like Google's Chubby lock service and Spanner. (Apache ZooKeeper uses a related protocol of its own, called Zab.) But it has a reputation for being hard to understand and even harder to implement correctly. Lamport himself wrote a 2001 paper called "Paxos Made Simple" precisely because the original presentation was so difficult.
 
 Even "simple" Paxos leaves many details unspecified: how do you handle multiple concurrent proposals? How do you detect leader failure? How does a new node join the cluster and get up to date? Filling in these details correctly is where most implementations go wrong.
 
----
-
 ## Raft: Consensus Designed to Be Understandable
 
-In 2013, Diego Ongaro and John Ousterhout designed a new consensus algorithm with an explicit goal: **understandability**. They called it Raft.
+In 2014, Diego Ongaro and John Ousterhout published a new consensus algorithm with an explicit goal: **understandability**. They called it Raft.
 
 Raft makes different design choices than Paxos — it's more prescriptive and leaves fewer gaps — specifically to make it easier to understand and implement correctly.
 
@@ -151,9 +137,7 @@ The key safety property: **a node can only become leader if it has all committed
 
 This is enforced by the voting rule: a node only grants a vote if the candidate's log is at least as up-to-date as its own. A node with a stale log can't win a majority of votes from nodes that have more up-to-date logs.
 
-Combined with the requirement that committed entries have been acknowledged by a majority: there's always an overlap node in any two majorities. If a value was committed, at least one node in any future majority saw it. That node will refuse to vote for a leader that doesn't have it.
-
----
+Combined with the requirement that committed entries have been acknowledged by a majority: there's always an overlap node in any two majorities. If a value was committed, at least one node in any future majority saw it. That node will refuse to vote for a leader that doesn't have it. (One subtle rule completes the argument: a leader only counts acknowledgments for entries from its own term. Older entries become committed along with them.)
 
 ## The Split-Brain Nightmare
 
@@ -164,8 +148,6 @@ This can happen during a network partition where some nodes can reach each other
 Raft prevents this by requiring that a leader must always have a quorum (majority) of nodes to commit anything. If the cluster splits into two groups, only the majority group can form quorum. The minority group's "leader" (if it has one) can't commit any writes. When the partition heals, the minority group nodes see the majority group's higher term number and immediately step down.
 
 **Fencing tokens** add an additional layer of protection in systems where a node might "think" it's still leader due to a slow GC pause or clock issue. Each leader gets an incrementing token. External resources (like a distributed lock or storage system) reject operations from any leader with a lower token than the most recent one they've seen. Even if an old "zombie leader" tries to operate, it gets rejected.
-
----
 
 ## What Consensus Costs
 
@@ -182,8 +164,6 @@ For many workloads, this is fine — the correctness guarantee is worth 50ms of 
 
 The systems that need consensus (ZooKeeper, etcd, Consul) accept this latency cost because they're storing configuration data and distributed locks — things that genuinely need to be correct, and aren't written frequently enough for the latency to matter much.
 
----
-
 ## Where Raft Is Used
 
 Raft has become the consensus algorithm of choice for most modern systems:
@@ -193,9 +173,7 @@ Raft has become the consensus algorithm of choice for most modern systems:
 - **HashiCorp Consul**: Service mesh and configuration
 - **RethinkDB**: Distributed document database
 
-Paxos is still used in older systems (Chubby, some Google systems) and in variants like Multi-Paxos. But Raft's understandability advantage has made it the default for new implementations.
-
----
+Paxos is still widely used, mostly in the form of Multi-Paxos, for example in Spanner. But Raft's understandability advantage has made it the default for new implementations.
 
 ## The Bigger Lesson
 
@@ -207,6 +185,4 @@ The key insights to hold on to:
 - **Log ordering**: The key invariant — if two nodes have applied the same log prefix, they have identical state
 - **Latency costs**: Consensus requires network round-trips; strong consistency has a latency floor
 
-Understanding consensus makes many other distributed systems patterns obvious: Why does Kafka need a leader for each partition? How does ZooKeeper guarantee its promises? Why does DynamoDB use a quorum-based approach instead of consensus? These are all instances of the same fundamental problem.
-
-In the next lesson, we shift from theoretical foundations to practical failure — how systems break, how they detect breaks, and how they recover.
+Understanding consensus makes many other distributed systems patterns obvious: Why does Kafka need a leader for each partition? How does ZooKeeper guarantee its promises? Why can Cassandra accept writes on any replica, and what does it give up for that? These are all instances of the same fundamental problem.

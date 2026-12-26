@@ -1,26 +1,18 @@
 ---
 id: hld-architecture-styles
-title: "Monoliths, Microservices, and Everything Between"
+title: "Monoliths, microservices and what lies between"
+description: "What each style makes easy, what it makes hard, and why team size matters more than fashion."
 track: hld
-module: architecture-styles
 level: intermediate
-duration: 22
 prerequisites: [hld-framework]
 concepts: [monolith, microservices, event-driven, serverless, service-mesh, modular-monolith, soa]
-tags: [intermediate, hld, architecture-styles, monolith, microservices, serverless]
-interactive:
-  type: architecture-comparison
-  enabled: true
+tags: [hld, architecture-styles, monolith, microservices, serverless]
 order: 2
 ---
-
-# Monoliths, Microservices, and Everything Between
 
 The architecture style debate — monolith vs microservices — has wasted more engineering time than almost any other topic. Both sides have passionate advocates, both sides have valid points, and most teams choose based on fashion rather than analysis.
 
 The reality is that architecture styles exist on a spectrum. The right position on that spectrum depends on your team size, your system's complexity, your operational maturity, and how well you understand your domain boundaries. Not on what Netflix or Uber uses.
-
----
 
 ## The Monolith: Underrated and Often Correct
 
@@ -32,7 +24,7 @@ A monolith is a single deployment unit. All of your application code — user ma
 
 **Simple debugging**: A bug? It's in this codebase. Set a breakpoint, step through, find it. No tracing requests across 15 services.
 
-**No network overhead between components**: A function call is nanoseconds. A network call is milliseconds. A monolith's internal communication is 1,000,000x faster than a microservice call.
+**No network overhead between components**: A function call takes nanoseconds. A network call inside a datacenter takes about half a millisecond, which is 100,000 times as long.
 
 **Refactoring is easy**: Moving code between modules is a rename. Moving code between microservices is a migration project.
 
@@ -45,8 +37,6 @@ A monolith is a single deployment unit. All of your application code — user ma
 **Deployment coupling**: A change to the notification system requires redeploying the entire application. If the notification change breaks billing, billing is down too.
 
 **Team coupling**: As the team grows beyond ~15-20 engineers, coordination becomes a bottleneck. Merge conflicts, testing dependencies, and deploy coordination slow everyone down.
-
----
 
 ## The Modular Monolith: The Best of Both Worlds?
 
@@ -79,8 +69,6 @@ When a module's scaling needs diverge from the rest, you can extract it into a s
 
 Shopify runs one of the world's largest modular monoliths. It works.
 
----
-
 ## Microservices: When and Why
 
 Microservices make sense when the costs they introduce are justified by the problems they solve:
@@ -103,8 +91,6 @@ But microservices introduce serious costs:
 
 **Debugging difficulty**: A user reports a bug. The request touched 8 services. Which one had the problem? You need distributed tracing (Jaeger, Zipkin) just to figure out where to look.
 
----
-
 ## Event-Driven Architecture: Decoupling Through Events
 
 In a traditional architecture, services call each other directly (synchronous coupling). In an event-driven architecture, services emit events and other services react to them (asynchronous, decoupled).
@@ -126,8 +112,6 @@ Event-Driven:         Order Service → emits "OrderCreated" event
 
 **Event sourcing** takes this further: instead of storing current state, you store the sequence of events that produced the state. The current state is derived by replaying events. This gives you a complete audit trail and the ability to reconstruct state at any point in time.
 
----
-
 ## Serverless: Functions as the Deployment Unit
 
 Serverless (AWS Lambda, Google Cloud Functions, Cloudflare Workers) takes decomposition to the extreme: each function is independently deployed and scaled.
@@ -140,8 +124,8 @@ API Gateway → Lambda: createUser
 ```
 
 **Strengths**:
-- **Zero idle cost**: You pay only when functions execute. No traffic = $0.
-- **Auto-scaling to zero and to infinity**: From 0 to 10,000 concurrent executions automatically.
+- **Zero idle cost**: You pay only when functions execute. No traffic = \$0.
+- **Automatic scaling**: From zero to thousands of concurrent executions, up to a limit set by the provider. Your database may not keep up.
 - **No server management**: No OS patches, no capacity planning, no load balancer configuration.
 
 **Weaknesses**:
@@ -153,8 +137,6 @@ API Gateway → Lambda: createUser
 **Best fit for**: Event-triggered processing (file uploaded → process it), APIs with variable traffic (very busy sometimes, idle otherwise), scheduled tasks, and webhook handlers.
 
 **Poor fit for**: Long-running processes, latency-sensitive applications (cold starts), and applications with complex local state.
-
----
 
 ## Service Mesh: Infrastructure for Microservices Communication
 
@@ -170,11 +152,9 @@ Each service gets a "sidecar" proxy (typically Envoy) that intercepts all networ
 
 **The benefit**: Application code is clean — no retry logic, no circuit breaker libraries, no TLS certificate management. The mesh handles it.
 
-**The cost**: Additional infrastructure complexity. Two extra network hops per service call (through both sidecars). Debugging mesh issues requires understanding the mesh configuration.
+**The cost**: Additional infrastructure complexity. Two extra hops per service call (through both sidecars), and a proxy's worth of memory for every instance. Newer designs, such as Istio's ambient mode, share proxies between services to reduce this. Debugging mesh issues requires understanding the mesh configuration.
 
 Service meshes are justified when you have many (20+) microservices and consistent cross-cutting behavior is important. For 3-5 services, it's overkill.
-
----
 
 ## Choosing Your Architecture: The Real Decision Framework
 

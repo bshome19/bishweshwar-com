@@ -42,12 +42,12 @@ export const MAX_ZOOM = 1.8;
 const HUB_W = 220;
 const PILLAR_W = 228;
 const LEAF_W = 248;
-const LEAF_ROW_H = 44;
+const LEAF_ROW_H = 38;
 const PILLAR_GAP = 32;
-const HUB_TO_PILLAR_X = 270;
-const PILLAR_TO_LEAF_X = 285;
+const HUB_TO_PILLAR_X = 110;
+const PILLAR_TO_LEAF_X = 242;
 const COLLAPSED_BLOCK_H = 58;
-const FIT_PADDING = 44;
+const FIT_PADDING = 20;
 const FIT_NODE_HALF_H = 34;
 
 export function buildBezierEdgePath(edge: LayoutEdge): string {

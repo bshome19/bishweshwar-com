@@ -1,28 +1,21 @@
 ---
 id: machine-coding-rate-limiter
-title: "Building a Rate Limiter from Scratch"
+title: "Build a rate limiter"
+description: "Write a fixed window, a sliding window log and a token bucket, then share the limit between servers with Redis."
 track: machine-coding
-module: algorithms
 level: advanced
-duration: 30
 prerequisites: [reliability-circuit-breakers-retries]
 concepts: [rate-limiting, token-bucket, sliding-window, fixed-window, thread-safety, distributed-rate-limiting]
-tags: [advanced, machine-coding, rate-limiter, token-bucket, algorithms]
-interactive:
-  type: rate-limiter-simulator
-  enabled: true
+tags: [machine-coding, rate-limiter, token-bucket, algorithms]
+simulator: rate-limiter
 order: 4
 ---
-
-# Building a Rate Limiter from Scratch
 
 A rate limiter answers a simple question: "Should this request be allowed, or has this client exceeded their limit?"
 
 The implementation has to be fast (checking every request adds latency), correct (no client should exceed their limit even under concurrent access), and fair (clients shouldn't be able to game the system).
 
 This exercise builds three rate limiting algorithms — each solving a problem the previous one had.
-
----
 
 ## Algorithm 1: Fixed Window Counter
 
@@ -57,8 +50,6 @@ class FixedWindowRateLimiter:
 ```
 
 **The problem**: Boundary spikes. A client sends 100 requests at 11:59:59 (window 1) and 100 more at 12:00:00 (window 2). They've sent 200 requests in 2 seconds — but the rate limiter sees 100 per window, which is within the limit of 100/minute. The fixed window boundary creates a loophole.
-
----
 
 ## Algorithm 2: Sliding Window Log
 
@@ -97,9 +88,7 @@ class SlidingWindowRateLimiter:
 
 **No boundary spike problem**: The window slides continuously, so there's no boundary to exploit.
 
-**The problem**: Memory. Storing every timestamp for every client uses significant memory at high request rates. 10,000 clients × 1000 requests/minute × 8 bytes per timestamp = 80MB. It adds up.
-
----
+**The problem**: Memory. Storing every timestamp for every client uses significant memory at high request rates. 10,000 clients × 1000 requests/minute × 8 bytes per timestamp = 80MB, and several times that in Python. It adds up.
 
 ## Algorithm 3: Token Bucket
 
@@ -145,9 +134,9 @@ class TokenBucketRateLimiter:
 - **Memory efficient**: One small struct per client (tokens + timestamp), regardless of request rate.
 - **No boundary effects**: The bucket refills continuously — no window boundaries to exploit.
 
-**This is what Stripe, GitHub, and most API providers use** (or a close variant). The capacity controls burst size, the refill rate controls sustained throughput.
+The capacity controls the burst size, and the refill rate controls the sustained throughput. Stripe has described using token buckets for its API.
 
----
+All three versions above share two shortcuts. They never forget a client, so their memory grows forever; a real limiter removes idle entries. And they use `time.time()`, which can jump when the clock is corrected; `time.monotonic()` is safer inside one process.
 
 ## Distributed Rate Limiting
 
@@ -170,7 +159,9 @@ class RedisTokenBucket:
         local key = KEYS[1]
         local capacity = tonumber(ARGV[1])
         local refill_rate = tonumber(ARGV[2])
-        local now = tonumber(ARGV[3])
+        -- Use the clock in Redis: the servers' clocks may disagree
+        local t = redis.call('TIME')
+        local now = tonumber(t[1]) + tonumber(t[2]) / 1000000
         
         local bucket = redis.call('HMGET', key, 'tokens', 'last_refill')
         local tokens = tonumber(bucket[1]) or capacity
@@ -179,30 +170,28 @@ class RedisTokenBucket:
         local elapsed = now - last_refill
         tokens = math.min(capacity, tokens + elapsed * refill_rate)
         
+        local allowed = 0
         if tokens >= 1 then
             tokens = tokens - 1
-            redis.call('HMSET', key, 'tokens', tokens, 'last_refill', now)
-            redis.call('EXPIRE', key, 3600)
-            return 1
-        else
-            redis.call('HMSET', key, 'tokens', tokens, 'last_refill', now)
-            redis.call('EXPIRE', key, 3600)
-            return 0
+            allowed = 1
         end
+        
+        redis.call('HSET', key, 'tokens', tokens, 'last_refill', now)
+        -- After this long the bucket is full again, so it can be forgotten
+        redis.call('EXPIRE', key, math.ceil(capacity / refill_rate) + 1)
+        return allowed
         """
         
         result = self.redis.eval(lua_script, 1, f"ratelimit:{client_id}",
-                                  self.capacity, self.refill_rate, time.time())
+                                  self.capacity, self.refill_rate)
         return result == 1
 ```
 
-The Lua script runs atomically in Redis — no race conditions even with multiple API servers calling simultaneously. This is how production distributed rate limiters work.
-
----
+The Lua script runs atomically in Redis — no race conditions even with multiple API servers calling simultaneously. [RateShield](/projects/rateshield/), my rate limiter for Go, works this way. It also keeps limiting from memory when Redis is down, which the [case study on distributed rate limiting](/learn/case-studies/distributed-rate-limiter/) covers.
 
 ## The Bigger Picture
 
-Rate limiting connects to multiple concepts from this platform:
+Rate limiting connects to multiple concepts from this site:
 - **Reliability**: Rate limiting protects systems from overload (load shedding)
 - **APIs**: Rate limit headers tell clients their limits (`X-RateLimit-Remaining`)
 - **Distributed Systems**: Centralizing state in Redis is a distributed coordination problem

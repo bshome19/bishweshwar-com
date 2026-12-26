@@ -1,0 +1,113 @@
+---
+import Choice from './Choice.astro';
+import Range from './Range.astro';
+import Sim from './Sim.astro';
+
+const { level } = Astro.props as { level?: 2 | 3 };
+const names = {
+  'token-bucket': 'Token bucket',
+  'fixed-window': 'Fixed window',
+  'sliding-window-counter': 'Sliding window counter',
+  'sliding-window-log': 'Sliding window log',
+};
+---
+
+<Sim sim="rate-limiter" level={level}>
+  <Fragment slot="intro">
+    Four algorithms get the same requests over four seconds. Each mark is one request.
+  </Fragment>
+  <Fragment slot="controls">
+    <Range id="rl-limit" name="limit" label="Limit" min={4} max={20} value={10} unit=" a second" />
+    <Choice
+      id="rl-pattern"
+      name="pattern"
+      label="Traffic"
+      options={{
+        'boundary-burst': 'Two bursts around a window edge',
+        steady: 'Steady, 50% over the limit',
+        'idle-then-burst': 'Quiet, then one burst',
+      }}
+    />
+  </Fragment>
+  <ul class="legend"><li><i></i>Allowed</li><li><i class="denied"></i>Denied</li></ul>
+  <div class="lanes">
+    {
+      Object.entries(names).map(([id, name]) => (
+        <div>
+          <p>
+            <strong>{name}</strong> <span class="muted" data-out={`${id}-text`} />
+          </p>
+          <svg viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true" data-out={id} />
+        </div>
+      ))
+    }
+  </div>
+  <p class="sim-note" data-out="note" aria-live="polite"></p>
+</Sim>
+
+<script>
+  import { ALGORITHMS, createLimiter, traffic, worstWindow, type TrafficPattern } from '../../lib/sim/rateLimit';
+  import { bindSim } from '../../lib/sim/ui';
+
+  const NOTES: Record<string, string> = {
+    'boundary-burst':
+      'The fixed window resets at 2 seconds, so it lets both bursts through: twice the limit in under half a second. The log never does. The counter estimates, and comes close.',
+    steady:
+      'All four settle at the limit. The token bucket allows a few more at the start, because it begins with a full bucket.',
+    'idle-then-burst':
+      'A burst after a quiet spell gets one full allowance. The token bucket then lets extra requests in as tokens refill.',
+  };
+
+  function mark(x: number, allowed: boolean): SVGRectElement {
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('x', String(x));
+    rect.setAttribute('y', allowed ? '2' : '13');
+    rect.setAttribute('width', '1.4');
+    rect.setAttribute('height', allowed ? '20' : '9');
+    rect.style.fill = allowed ? 'var(--mark-redis)' : 'var(--mark-denied)';
+    return rect;
+  }
+
+  bindSim('ratelimit-sim', (v, sim) => {
+    const limit = Number(v.limit);
+    const arrivals = traffic(v.pattern as TrafficPattern, limit);
+    for (const algorithm of ALGORITHMS) {
+      const limiter = createLimiter(algorithm, limit, 1000);
+      const allowed: number[] = [];
+      const marks = arrivals.map((at) => {
+        const ok = limiter.allow(at);
+        if (ok) allowed.push(at);
+        return mark(at / 10, ok);
+      });
+      const grid = [100, 200, 300].map((x) => {
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        line.setAttribute('x', String(x));
+        line.setAttribute('width', '0.4');
+        line.setAttribute('height', '24');
+        line.style.fill = 'var(--border-default)';
+        return line;
+      });
+      sim.part<SVGSVGElement>(algorithm).replaceChildren(...grid, ...marks);
+      sim.out(
+        `${algorithm}-text`,
+        `allows ${allowed.length} of ${arrivals.length}, at most ${worstWindow(allowed, 1000)} in any one second`,
+      );
+    }
+    sim.out('note', NOTES[v.pattern]);
+  });
+</script>
+
+<style is:global>
+  .lanes {
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .lanes svg {
+    display: block;
+    width: 100%;
+    height: 1.9rem;
+    margin-top: 0.2rem;
+    border-bottom: 1px solid var(--border-default);
+  }
+</style>

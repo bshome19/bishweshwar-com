@@ -1,0 +1,60 @@
+---
+import Range from './Range.astro';
+import Sim from './Sim.astro';
+
+const { level } = Astro.props as { level?: 2 | 3 };
+---
+
+<Sim sim="capacity" level={level}>
+  <Fragment slot="intro">
+    A first estimate, good to within a factor of two or three. Enough to rule designs in or out.
+  </Fragment>
+  <Fragment slot="controls">
+    <Range id="cap-users" name="users" label="Daily users" min={1} max={200} value={10} unit=" million" />
+    <Range id="cap-reads" name="reads" label="Reads per user" min={1} max={200} value={50} unit=" a day" />
+    <Range id="cap-writes" name="writes" label="Writes per user" min={1} max={50} value={5} unit=" a day" />
+    <Range id="cap-size" name="size" label="Size of one item" min={1} max={100} value={2} unit=" kB" />
+    <Range id="cap-peak" name="peak" label="Peak over average" min={1} max={10} value={3} unit="×" />
+    <Range id="cap-latency" name="latency" label="Average latency" min={5} max={500} step={5} value={50} unit=" ms" />
+  </Fragment>
+  <dl class="figures">
+    <div><dt>Peak reads</dt><dd data-out="reads"></dd></div>
+    <div><dt>Peak writes</dt><dd data-out="writes"></dd></div>
+    <div><dt>Outgoing traffic</dt><dd data-out="egress"></dd></div>
+    <div><dt>New storage a year</dt><dd data-out="storage"></dd></div>
+    <div><dt>Requests in flight</dt><dd data-out="flight"></dd></div>
+    <div><dt>Servers</dt><dd data-out="servers"></dd></div>
+  </dl>
+  <p class="sim-note" data-out="note" aria-live="polite"></p>
+  <p class="sim-note">
+    Storage counts three copies. Servers handle 50 requests at once and run at 70% of that, plus one spare.
+  </p>
+</Sim>
+
+<script>
+  import { estimateCapacity } from '../../lib/sim/capacity';
+  import { bindSim, integer } from '../../lib/sim/ui';
+
+  bindSim('capacity-sim', (v, sim) => {
+    const latencyMs = Number(v.latency);
+    const r = estimateCapacity({
+      dailyUsers: Number(v.users) * 1e6,
+      readsPerUser: Number(v.reads),
+      writesPerUser: Number(v.writes),
+      payloadKb: Number(v.size),
+      peakFactor: Number(v.peak),
+      latencyMs,
+      concurrencyPerServer: 50,
+    });
+    sim.out('reads', `${integer(r.peakReads)}/s`);
+    sim.out('writes', `${integer(r.peakWrites)}/s`);
+    sim.out('egress', r.egressMbps >= 1000 ? `${(r.egressMbps / 1000).toFixed(1)} Gbit/s` : `${integer(r.egressMbps)} Mbit/s`);
+    sim.out('storage', r.storageTbPerYear >= 1000 ? `${(r.storageTbPerYear / 1000).toFixed(1)} PB` : `${integer(r.storageTbPerYear)} TB`);
+    sim.out('flight', integer(r.inFlight));
+    sim.out('servers', integer(r.servers));
+    sim.out(
+      'note',
+      `Little's law: ${integer(r.peakReads + r.peakWrites)} requests a second × ${latencyMs / 1000} s = ${integer(r.inFlight)} in flight on average.`,
+    );
+  });
+</script>

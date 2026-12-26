@@ -1,99 +1,108 @@
 ---
-title: "Quantum Genetic Algorithm for Combinatorial Optimization"
-description: "Exploring Quantum Genetic Algorithms (QGA): leveraging qubit chromosome representations and quantum rotation gates to solve the NP-hard 0-1 Knapsack problem."
+title: "Packing a knapsack with ideas from quantum computing"
+description: "How a quantum-inspired genetic algorithm works, what the word quantum does and does not mean here, and how it compares with a classical one."
 pubDate: 2023-11-10
+updatedDate: 2026-12-26
 category: "quantum"
-tags: ["quantum-computing", "algorithms", "optimization", "evolutionary-computing", "python"]
-featured: true
-canonicalUrl: "https://www.bishweshwar.com/blog/quantum-genetic-algorithm-knapsack"
-readingTime: "8 min read"
+tags: ["algorithms", "optimization", "genetic-algorithms", "quantum-computing"]
 ---
 
-Combinatorial optimization problems, such as the classic **0-1 Knapsack Problem**, are fundamental to computer science and operational research. In the 0-1 Knapsack problem, given a set of items with distinct weights and values, the goal is to determine the subset of items that maximizes total value without exceeding a strict knapsack weight capacity $W$.
+In the 0-1 knapsack problem you choose items to put in a bag. Each has a weight and a value, the bag holds a limited weight $W$, and you want the most value. Every item is either in or out, so $n$ items give $2^n$ combinations. The problem is NP-hard.
 
-Because the problem is **NP-hard**, exhaustive brute-force search requires $\mathcal{O}(2^n)$ evaluations, which becomes computationally intractable as $n$ grows.
+During my master's degree at Visva-Bharati University I studied quantum genetic algorithms, which approach problems like this one with a representation borrowed from quantum computing.
 
-During my Master of Computer Science at Visva-Bharati University, I focused on exploring **Quantum Genetic Algorithms (QGA)** — hybrid algorithms that fuse the principles of quantum mechanics (superposition and quantum gate operations) with evolutionary algorithms to search massive discrete solution spaces efficiently.
+## Two ways to store a candidate
 
----
+A classical genetic algorithm stores each candidate as bits:
 
-## 1. Classical vs. Quantum Genetic Representation
+$$
+X = [x_1, x_2, \dots, x_n], \quad x_i \in \{0, 1\}
+$$
 
-In classical Genetic Algorithms (GA), a candidate solution (chromosome) is encoded as a binary bitstring:
+It keeps a population of them, combines good ones and flips a few bits at random.
 
-$$C_{\text{classical}} = [x_1, x_2, \dots, x_n], \quad x_i \in \{0, 1\}$$
+The quantum version stores a pair of numbers for each item, like the state of a qubit:
 
-A population of $M$ classical chromosomes can represent at most $M$ distinct states at any given generation.
+$$
+|\psi_i\rangle = \alpha_i |0\rangle + \beta_i |1\rangle, \quad \alpha_i^2 + \beta_i^2 = 1
+$$
 
-In **Quantum Genetic Algorithms**, a chromosome is composed of $n$ **quantum bits (qubits)**. A single qubit state $|\psi\rangle$ is defined as a linear superposition of the basis states $|0\rangle$ and $|1\rangle$:
+Measuring it gives 1 with probability $\beta_i^2$ and 0 with probability $\alpha_i^2$. We only use real numbers, so one angle describes the pair: $\alpha_i = \cos\theta_i$ and $\beta_i = \sin\theta_i$.
 
-$$|\psi\rangle = \alpha |0\rangle + \beta |1\rangle$$
+So an individual is no longer one solution. It is a set of probabilities from which you can draw many solutions.
 
-where $\alpha, \beta \in \mathbb{C}$ are probability amplitudes satisfying the normalization condition:
+## What "quantum" means here
 
-$$|\alpha|^2 + |\beta|^2 = 1$$
+You will often read that such an individual "represents all $2^n$ states at once" and therefore searches them in parallel. On an ordinary computer that is not true. We store $n$ angles and draw one solution at a time, and each one has to be scored.
 
-Here, $|\alpha|^2$ represents the probability that the qubit collapses into state $|0\rangle$, and $|\beta|^2$ represents the probability that it collapses into state $|1\rangle$.
+What the algorithm really does is learn a probability for each item. It belongs to the same family as estimation-of-distribution algorithms. "Quantum-inspired" is the honest name, and there is no quantum speedup.
 
-### The Quantum Chromosome Matrix
+## One round of the algorithm
 
-A quantum chromosome $q_j$ of length $n$ is represented as a $2 \times n$ matrix:
+**Measure.** For each item, draw a random number. The item goes in with probability $\sin^2\theta_i$.
 
-$$q_j = \begin{bmatrix} \alpha_1 & \alpha_2 & \dots & \alpha_n \\ \beta_1 & \beta_2 & \dots & \beta_n \end{bmatrix}$$
+**Repair.** If the bag is too heavy, take out random items until it fits. Giving such solutions a score of zero also works, but then most early candidates teach the search nothing.
 
-Because every individual qubit exists in a superposition of both $|0\rangle$ and $|1\rangle$, a single quantum chromosome represents **all $2^n$ potential states simultaneously**. This provides exceptional population diversity with a drastically smaller population size than classical GAs.
+**Rotate.** Compare the solution with the best one found so far. Where they differ, turn the angle a small step toward the best:
 
----
+$$
+\begin{bmatrix} \alpha_i' \\ \beta_i' \end{bmatrix} = \begin{bmatrix} \cos\Delta\theta & -\sin\Delta\theta \\ \sin\Delta\theta & \cos\Delta\theta \end{bmatrix} \begin{bmatrix} \alpha_i \\ \beta_i \end{bmatrix}
+$$
 
-## 2. Solution Measurement (State Collapse)
+Here it is in Python:
 
-To evaluate the fitness of a quantum chromosome in the physical problem domain, we must measure (observe) each qubit. 
+```python
+import numpy as np
 
-For each qubit $i$ with amplitude $(\alpha_i, \beta_i)$:
-1. Generate a pseudo-random number $r \sim \mathcal{U}(0, 1)$.
-2. If $r > |\alpha_i|^2$, then $x_i = 1$ (item included in knapsack).
-3. Otherwise, $x_i = 0$ (item excluded).
+STEP = 0.01 * np.pi
+MARGIN = 0.03 * np.pi  # keeps every item possible
 
-The collapsed binary string $X = [x_1, x_2, \dots, x_n]$ is then evaluated using the Knapsack objective function:
 
-$$f(X) = \begin{cases} \sum_{i=1}^n v_i x_i, & \text{if } \sum_{i=1}^n w_i x_i \le W \\ 0, & \text{otherwise} \end{cases}$$
+def measure(angles, rng):
+    return (rng.random(angles.size) < np.sin(angles) ** 2).astype(int)
 
----
 
-## 3. Quantum Rotation Gate Evolution
+def repair(bits, weights, capacity, rng):
+    while bits @ weights > capacity:
+        bits[rng.choice(np.flatnonzero(bits))] = 0
+    return bits
 
-Rather than using classical crossover and mutation operators which can cause premature convergence or disrupt schema, QGA updates probability amplitudes using **Quantum Rotation Gates** $U(\Delta \theta)$:
 
-$$\begin{bmatrix} \alpha_i' \\ \beta_i' \end{bmatrix} = U(\Delta \theta_i) \begin{bmatrix} \alpha_i \\ \beta_i \end{bmatrix} = \begin{bmatrix} \cos(\Delta \theta_i) & -\sin(\Delta \theta_i) \\ \sin(\Delta \theta_i) & \cos(\Delta \theta_i) \end{bmatrix} \begin{bmatrix} \alpha_i \\ \beta_i \end{bmatrix}$$
+def search(weights, values, capacity, population=10, rounds=500, seed=1):
+    rng = np.random.default_rng(seed)
+    angles = np.full((population, len(weights)), np.pi / 4)  # even odds
+    best, best_value = np.zeros(len(weights), dtype=int), 0
 
-The rotation angle $\Delta \theta_i$ is determined by a lookup strategy that compares:
-- The current bit $x_i$
-- The best-known global bit $b_i$
-- Whether the current fitness is greater or less than the best-known fitness
+    for _ in range(rounds):
+        for row in angles:
+            bits = repair(measure(row, rng), weights, capacity, rng)
+            if bits @ values > best_value:
+                best, best_value = bits.copy(), bits @ values
+            row += STEP * (best - bits)  # +1 turns toward 1, -1 toward 0
+            np.clip(row, MARGIN, np.pi / 2 - MARGIN, out=row)
 
+    return best, best_value
 ```
-If x_i == 0 and b_i == 1 and f(X) < f(B):
-    Rotate amplitude toward |1>, i.e., increase |beta_i|
-If x_i == 1 and b_i == 0 and f(X) < f(B):
-    Rotate amplitude toward |0>, i.e., increase |alpha_i|
-```
 
-This ensures that the quantum state continuously drifts toward high-fitness basins of attraction while maintaining probabilistic exploration across the entire landscape.
+The margin matters. Without it an angle can reach 0 or 90 degrees, and that item can never change again. The search would then get stuck on the first decent solution.
 
----
+## Is it better than a classical one?
 
-## 4. Key Findings & Convergence Characteristics
+An earlier version of this post claimed a large advantage without showing any data. So I built both algorithms for this site and measured them.
 
-Simulations on benchmark 0-1 Knapsack instances demonstrate:
+Each search ran on the same 20 random problems with 100 items. Both could score 2,000 or 10,000 solutions. The table shows how close they came to the exact answer, on average.
 
-1. **Faster Convergence Rate**: QGA reaches optimal or near-optimal solutions in fewer generations than classical GA due to quantum parallelism.
-2. **Resistance to Local Extrema**: Even when the population clusters around a local optimum, qubit amplitudes do not immediately collapse to 0 or 1, allowing quantum tunneling-like escapes from deceptive local optima.
-3. **Drastic Population Reduction**: A QGA population of 10–20 quantum individuals consistently matches or exceeds the solution quality of a classical GA population of 100–200 bitstrings.
+| Population | Solutions scored | Quantum-inspired | Classical |
+| ---: | ---: | ---: | ---: |
+| 10 | 2,000 | 97.6% | 96.7% |
+| 100 | 2,000 | 93.9% | 94.3% |
+| 10 | 10,000 | 99.2% | 98.7% |
+| 100 | 10,000 | 97.6% | 96.1% |
 
----
+The quantum-inspired search did a little better in three of the four cases. The size of the population mattered about as much as the choice of algorithm. These are small, random problems and simple versions of both searches, so I would not draw a bigger conclusion.
 
-## Conclusion
+You can [run the comparison in your browser](/labs/quantum/qga-knapsack/) and change the settings.
 
-Quantum-inspired evolutionary computation bridges theoretical quantum mechanics and practical discrete optimization on classical hardware. Exploring algorithms like QGA provides a solid mathematical foundation for transitioning into native quantum gate programming on QPU hardware (such as Qiskit and PennyLane).
+## When to use it
 
-Try the interactive quantum simulation in our [Quantum Lab](/labs/quantum) to visualize qubit state rotations in real time!
+For a knapsack this size, use neither. Dynamic programming finds the exact answer in milliseconds, which is how I got the numbers above. Searches like these earn their place when the capacity is huge or the problem has extra rules that dynamic programming cannot express.

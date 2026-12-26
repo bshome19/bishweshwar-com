@@ -1,28 +1,20 @@
 ---
 id: cloud-multi-region-dr
-title: "Multi-Region Deployment and Disaster Recovery"
+title: "Surviving the loss of a region"
+description: "Recovery targets, four recovery strategies and their cost, and why an untested plan is only a guess."
 track: cloud
-module: disaster-recovery
 level: advanced
-duration: 20
 prerequisites: [cloud-primitives]
 concepts: [multi-region, disaster-recovery, rpo, rto, active-active, active-passive, failover, data-replication]
-tags: [advanced, cloud, multi-region, disaster-recovery, failover]
-interactive:
-  type: dr-planner
-  enabled: true
+tags: [cloud, multi-region, disaster-recovery, failover]
 order: 2
 ---
 
-# Multi-Region Deployment and Disaster Recovery
-
-On September 14, 2023, Azure's South Brazil region experienced a cooling system failure. The entire region went down. Services that ran only in South Brazil were offline for hours.
+On 20 October 2025, a fault in the automation that manages DNS for DynamoDB made the database unreachable in AWS's us-east-1 region. Many other AWS services depend on it, and applications that ran only in that region had trouble for much of the day.
 
 This doesn't happen often. But when it does, the question is: does your system survive?
 
 **Disaster recovery (DR)** is the practice of designing your system so that it continues functioning (or quickly resumes functioning) when a major infrastructure failure occurs — a region going down, a data center losing power, a catastrophic software bug affecting an entire deployment.
-
----
 
 ## Two Numbers That Define Your DR Strategy
 
@@ -32,12 +24,10 @@ This doesn't happen often. But when it does, the question is: does your system s
 
 | Strategy | RPO | RTO | Cost |
 |---|---|---|---|
-| Backup and restore | Hours | Hours | $ |
-| Pilot light | Minutes | 10-30 min | $$ |
-| Warm standby | Seconds | Minutes | $$$ |
-| Active-active | Zero | Zero | $$$$ |
-
----
+| Backup and restore | Hours | Hours | \$ |
+| Pilot light | Minutes | 10-30 min | \$\$ |
+| Warm standby | Seconds | Minutes | \$\$\$ |
+| Active-active | Near zero | Near zero | \$\$\$\$ |
 
 ## The Strategies
 
@@ -47,9 +37,7 @@ This doesn't happen often. But when it does, the question is: does your system s
 
 **Warm Standby**: A scaled-down copy of the full system running in the DR region. On disaster: scale it up and redirect traffic. Fast recovery, moderate cost.
 
-**Active-Active**: The full system runs in multiple regions simultaneously. Traffic is served from the nearest region. If one region fails, the others absorb its traffic automatically. Zero downtime, highest cost, most operationally complex.
-
----
+**Active-Active**: The full system runs in multiple regions simultaneously. Traffic is served from the nearest region. If one region fails, the others absorb its traffic, provided they have room for it. Least downtime, highest cost, most operationally complex.
 
 ## Active-Active: The Hardest Problem
 
@@ -59,12 +47,10 @@ If a user writes data in the US region, the EU region needs to see it. But cross
 
 **Approaches**:
 - **Asynchronous replication**: Writes are applied locally, then replicated. Fast writes, but brief inconsistency windows. Most read workloads tolerate this.
-- **Synchronous replication**: Writes wait until confirmed in both regions. Consistent, but every write incurs cross-region latency (200ms+ added to every write). Google Spanner does this using atomic clocks (TrueTime).
+- **Synchronous replication**: Writes wait until confirmed in both regions. Consistent, but every write waits for a round trip between regions. Google Spanner waits for a majority of replicas instead of all of them, which keeps that shorter if two are close together.
 - **Conflict resolution**: Allow concurrent writes in both regions and merge conflicts using CRDTs or last-writer-wins. Suitable when conflicts are rare.
 
 **The practical path**: Most teams start with single-region + regular backups, move to warm standby when SLAs demand faster recovery, and consider active-active only when the business requires zero-downtime global presence.
-
----
 
 ## Testing DR: The Part Everyone Skips
 

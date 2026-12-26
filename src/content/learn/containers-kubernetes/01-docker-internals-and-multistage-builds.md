@@ -1,24 +1,18 @@
 ---
 id: docker-internals-multistage-builds
-title: "Docker Internals: Namespaces, cgroups, Multi-Stage Go Builds, and Networking"
-description: "Go beneath Docker commands to understand Linux Namespaces and cgroups, ship 15 MB distroless non-root Go images, and choose between bridge, host, none, and overlay networking."
+title: "How containers work"
+description: "Namespaces and cgroups, small Go images without a shell, and the four Docker network modes."
 track: containers-kubernetes
-module: container-foundations
 level: intermediate
-duration: 22
 prerequisites: [foundations-computer-architecture]
 concepts: [containers, namespaces, cgroups, multistage-dockerfile, distroless, docker-networking]
-tags: [intermediate, docker, containers, linux, security, networking]
+tags: [docker, containers, linux, security, networking]
 order: 1
 ---
-
-# Docker Internals: Namespaces, cgroups, Multi-Stage Go Builds, and Networking
 
 A container is not a "miniature VM." When you run `docker run`, no hypervisor boots and no second kernel loads. You are launching a regular Linux process with two kernel features wrapped around it to control **what it can see** and **how much hardware it can consume**.
 
 Understanding those primitives immediately explains why containers start in milliseconds, why root containers are dangerous, and why your Go Docker image doesn't need to be 800 MB.
-
----
 
 ## Containers vs. Virtual Machines
 
@@ -40,11 +34,9 @@ Two Linux kernel primitives do the heavy lifting:
    - `ipc`: isolated System V IPC and POSIX message queues.
    - `user`: maps container UIDs to unprivileged host UIDs.
 2. **cgroups (Resource Caps / Accounting):**
-   - Enforces hard ceilings on CPU quota (via Linux CFS), resident memory (RAM), block I/O, and PID counts so one noisy container cannot starve its neighbors.
+   - Enforces hard ceilings on CPU time, memory, block I/O, and PID counts so one noisy container cannot starve its neighbors.
 
 Because all containers share the host kernel, running a container as `root` with `--privileged` or unnecessary Linux capabilities (`CAP_SYS_ADMIN`, `CAP_NET_ADMIN`) collapses that security boundary. Always run production workloads as a non-root user with minimal capabilities and a read-only root filesystem where possible.
-
----
 
 ## Multi-Stage Go Dockerfiles (`distroless:nonroot`)
 
@@ -54,7 +46,7 @@ Go compiles cleanly to a single static binary with `CGO_ENABLED=0`. Multi-stage 
 
 ```dockerfile
 # Stage 1: Build static Go binary
-FROM golang:1.23-bookworm AS builder
+FROM golang:1.26-bookworm AS builder
 
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -85,8 +77,6 @@ ENTRYPOINT ["/service"]
 
 **Common misconception:** multi-stage builds shrink image size **on disk** and attack surface—they do **not** reduce runtime heap/RAM usage of the running Go binary. And because `distroless` contains no shell, you debug live pods using **ephemeral debug containers** (`kubectl debug -it <pod> --image=busybox:1.36 --target=<container>`) rather than `kubectl exec ... /bin/sh`.
 
----
-
 ## Docker Networking Modes
 
 Choosing the wrong network mode either adds unnecessary NAT overhead or strips away port isolation:
@@ -99,8 +89,6 @@ Choosing the wrong network mode either adds unnecessary NAT overhead or strips a
 | `overlay` | Multi-host virtual network encapsulated over VXLAN tunnels | Cross-node container communication (Swarm/CNI concepts); adds tunnel header overhead requiring proper MTU sizing |
 
 **Tip:** Whenever you encapsulate packets across hosts (`overlay`, GRE, IPsec, WireGuard), account for the extra encapsulation header bytes so you don't hit silent MTU fragmentation and stalled connections.
-
----
 
 ## Summary Checklist
 

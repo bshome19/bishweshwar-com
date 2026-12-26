@@ -1,0 +1,26 @@
+---
+import { LAB_CATEGORIES } from '../data/labs';
+import { labHref, type Lab } from '../lib/content';
+
+interface Props {
+  labs: Lab[];
+}
+---
+
+<ul class="rows">
+  {
+    Astro.props.labs.map((lab) => (
+      <li>
+        <h2 class="title">
+          <a href={labHref(lab)}>{lab.data.title}</a>
+        </h2>
+        <p>{lab.data.description}</p>
+        <p class="aside">
+          {LAB_CATEGORIES[lab.data.category].title}
+          {lab.data.simulator && <br />}
+          {lab.data.simulator && 'Runs in the browser'}
+        </p>
+      </li>
+    ))
+  }
+</ul>

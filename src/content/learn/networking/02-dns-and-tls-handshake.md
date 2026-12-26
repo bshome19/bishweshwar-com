@@ -1,30 +1,22 @@
 ---
 id: networking-dns-tls
-title: "What Happens When You Type a URL"
+title: "What happens when you type a URL"
+description: "DNS, TCP, TLS and HTTP, step by step, with the time each one takes."
 track: networking
-module: application-protocols
 level: beginner
-duration: 20
 prerequisites: [networking-tcp-udp]
 concepts: [dns, tls, https, certificates, http, http2, handshake, encryption, certificate-authority]
-tags: [beginner, networking, dns, tls, https, http, certificates]
-interactive:
-  type: http-request-tracer
-  enabled: true
+tags: [networking, dns, tls, https, http, certificates]
 order: 2
 ---
-
-# What Happens When You Type a URL
 
 Type `https://github.com` and press Enter.
 
 About 200 milliseconds later, you're looking at GitHub's homepage.
 
-In those 200 milliseconds, your browser performed roughly 8-10 distinct network operations, negotiated cryptographic keys with a server it had never directly met before, proved (to a mathematical certainty) that it was talking to GitHub and not an impostor, and loaded the first bytes of a response.
+In those 200 milliseconds, your browser performed roughly 8-10 distinct network operations, negotiated cryptographic keys with a server it had never directly met before, checked that it was talking to GitHub and not an impostor, and loaded the first bytes of a response.
 
 This lesson traces every step of that journey. Not as a list of protocols to memorize, but as a story of problems and solutions — each step exists because the previous step introduced a problem.
-
----
 
 ## Step 1: Turning a Name Into an Address (DNS)
 
@@ -61,8 +53,6 @@ If you're doing a disaster recovery failover and need to redirect traffic from y
 
 The trade-off: short TTL = faster propagation of changes, but more DNS queries (more cost, more latency on cache misses). Long TTL = less DNS traffic, but slower failover. Most production systems use TTLs of 60-300 seconds for load-balanced services.
 
----
-
 ## Step 2: Opening a Connection (TCP Handshake)
 
 With the IP address in hand, your browser initiates a TCP connection to port 443 (the default HTTPS port).
@@ -71,8 +61,6 @@ As we covered in the previous lesson, this is a three-way handshake:
 - SYN → SYN-ACK → ACK
 
 One round-trip. For GitHub's servers (likely in a US datacenter), this might be 20-80ms depending on where you are.
-
----
 
 ## Step 3: The Cryptographic Puzzle (TLS Handshake)
 
@@ -95,15 +83,13 @@ The TLS handshake (TLS 1.3, the modern version) works like this:
 
 If all checks pass, your browser knows it's talking to a server that a trusted CA has vouched for as being `github.com`. The CA couldn't sign a certificate for GitHub unless they verified GitHub actually owns that domain.
 
-**Key Exchange**: Both sides use the server's public key (from the certificate) and some mathematical magic (elliptic curve Diffie-Hellman key exchange) to agree on a **symmetric encryption key** — without ever sending that key over the network. Even if someone captured every packet of this handshake, they couldn't compute the key.
+**Key Exchange**: Each side creates a temporary key pair for this connection and sends the public half. From these, both compute the same **symmetric encryption key** without ever sending it over the network (elliptic curve Diffie-Hellman). The key in the certificate has a different job: the server signs the handshake with it, which proves that it owns the certificate. Because the temporary keys are thrown away, someone who records the traffic and steals the server's key later still cannot read it.
 
 All subsequent communication is encrypted with this session key. Nobody can read it without that key.
 
 **Total TLS handshake cost in TLS 1.3**: 1 round-trip (down from 2 in TLS 1.2). Plus the TCP handshake was 1 round-trip. So before sending a single byte of your actual request: 2 round-trips.
 
 For 80ms of round-trip time: 160ms just to establish a secure connection. This is why HTTPS has more latency than HTTP, and why TLS 1.3's 1-RTT handshake was a meaningful improvement over TLS 1.2's 2-RTT.
-
----
 
 ## Step 4: The Actual Request (HTTP)
 
@@ -137,35 +123,26 @@ HTTP/2 (which GitHub uses) introduces a few improvements over HTTP/1.1 that matt
 
 **Multiplexing**: Multiple requests and responses can interleave over a single TCP connection. In HTTP/1.1, requests were serialized — you had to wait for one response before sending the next. HTTP/2 sends all requests simultaneously and the responses arrive as they're ready.
 
-**Server Push**: The server can send resources the browser will need (CSS, JS files) before the browser explicitly requests them, based on what it knows about the page.
-
----
+HTTP/2 also defined server push, which sent files before the browser asked for them. It rarely helped, and browsers have removed it. Use `<link rel="preload">` or a 103 Early Hints response instead.
 
 ## The Full Timeline
 
-Let's put numbers on the whole journey:
+Let's put numbers on the whole journey, for a server 80ms away and a DNS answer that a nearby resolver already has:
 
 ```
 t=0ms:    Type URL, press Enter
-t=1ms:    DNS lookup starts
-t=5ms:    DNS answer received (cached at recursive resolver)
-t=5ms:    TCP SYN sent
-t=80ms:   TCP SYN-ACK received (20ms RTT for US servers, 80ms for overseas)
-t=80ms:   TCP ACK sent; TCP connection established
-t=80ms:   TLS Client Hello sent
-t=160ms:  TLS Server Hello + Certificate received
-t=160ms:  TLS Finished (key exchange complete)
-t=160ms:  HTTP/2 GET request sent
-t=200ms:  First HTTP response bytes received
-t=200-500ms: Browser renders page as bytes arrive
+t=5ms:    DNS answer received; TCP SYN sent
+t=85ms:   TCP SYN-ACK received; TCP ACK and TLS Client Hello sent
+t=165ms:  TLS Server Hello + Certificate received
+t=165ms:  TLS Finished and HTTP/2 GET request sent
+t=245ms+: First HTTP response bytes received (plus the server's own time)
+          Browser renders the page as bytes arrive
 ```
 
 This is a simplified timeline for a first visit with no caches. On repeat visits:
 - DNS: 0ms (cached in browser)
 - TCP + TLS: 0ms (connection reused, or 0-RTT with QUIC)
 - HTTP: the dominant time
-
----
 
 ## HTTPS Everywhere: Why It Matters Beyond Security
 
@@ -179,13 +156,11 @@ You might think HTTPS is mainly about privacy (encrypting your traffic so ISPs a
 
 The ecosystem around HTTPS has become a meaningful piece of internet infrastructure security.
 
----
-
 ## What This Means for API Design
 
 Every API call between services follows the same protocol stack (unless you're using a private network where some steps are skipped). The lesson:
 
-**Minimize round-trips**: HTTP/2 multiplexing helps. But if you need 5 pieces of data, a GraphQL query or a batch API call (one round-trip) is much faster than 5 REST calls (five round-trips × RTT each).
+**Minimize round-trips**: HTTP/2 multiplexing helps. But if you need 5 pieces of data, a GraphQL query or a batch API call (one round-trip) is much faster than 5 REST calls that have to run one after another.
 
 **Keep connections alive**: Don't open a new TCP connection for every API call. Use a connection pool. The handshake overhead is real.
 
@@ -194,5 +169,3 @@ Every API call between services follows the same protocol stack (unless you're u
 **Respect TTLs and caching**: HTTP has a rich caching model (Cache-Control, ETag, Last-Modified). Using it correctly means CDNs and browsers serve your content without hitting your origin servers for every request.
 
 **Certificates expire**: In production, you need to monitor TLS certificate expiration and automate renewal (Let's Encrypt + cert-manager, ACM in AWS). A forgotten certificate that expires causes an outage — all clients will refuse to connect.
-
-In the next track, we'll look at what happens at the API boundary between services — how REST, GraphQL, gRPC, and WebSockets each make different trade-offs about communication style, and when each is the right tool.

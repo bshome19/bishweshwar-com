@@ -1,0 +1,65 @@
+---
+import Choice from './Choice.astro';
+import Range from './Range.astro';
+import Sim from './Sim.astro';
+
+const { level } = Astro.props as { level?: 2 | 3 };
+---
+
+<Sim sim="cache" level={level}>
+  <Fragment slot="intro">
+    Your browser replays 60,000 reads over 10,000 keys through three real caches and counts the hits.
+  </Fragment>
+  <Fragment slot="controls">
+    <Range id="cache-size" name="capacity" label="Cache size" min={100} max={5000} step={100} value={500} unit=" keys" />
+    <Choice
+      id="cache-pattern"
+      name="pattern"
+      label="Traffic"
+      options={{
+        skewed: 'A few popular keys',
+        uniform: 'All keys equally likely',
+        'skewed-with-scans': 'Popular keys and a batch job',
+      }}
+    />
+  </Fragment>
+  <div class="bars" data-out="bars"></div>
+  <p class="sim-note" data-out="note" aria-live="polite"></p>
+</Sim>
+
+<script>
+  import { runCache, type AccessPattern, type EvictionPolicy } from '../../lib/sim/cache';
+  import { bindSim, drawBars, integer, percent } from '../../lib/sim/ui';
+
+  const POLICIES: [EvictionPolicy, string][] = [
+    ['lru', 'LRU'],
+    ['lfu', 'LFU'],
+    ['fifo', 'FIFO'],
+  ];
+  const NOTES: Record<string, string> = {
+    skewed: 'Popular keys stay in the cache whichever policy you choose, so even a small cache helps a lot.',
+    uniform: 'With no popular keys, the hit rate is close to the share of keys that fit. No policy can do better.',
+    'skewed-with-scans':
+      'A batch job reads keys that nobody asks for again. LRU makes room for them and loses popular keys. LFU keeps the popular ones.',
+  };
+
+  bindSim('cache-sim', (v, sim) => {
+    const requests = 60_000;
+    const rates = POLICIES.map(([policy, label]) => {
+      const { hits } = runCache({
+        policy,
+        pattern: v.pattern as AccessPattern,
+        capacity: Number(v.capacity),
+        keys: 10_000,
+        requests,
+        seed: 1,
+      });
+      return { label, rate: hits / requests };
+    });
+    drawBars(
+      sim.part('bars'),
+      rates.map(({ label, rate }) => ({ label, share: rate, text: `${percent(rate, 1)} hits` })),
+    );
+    sim.out('note', `With LRU, ${integer((1 - rates[0].rate) * 1000)} of every 1,000 reads reach the database. ${NOTES[v.pattern]}`);
+  });
+</script>

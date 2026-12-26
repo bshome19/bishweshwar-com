@@ -1,0 +1,19 @@
+---
+interface Props {
+  id: string;
+  name: string;
+  label: string;
+  min: number;
+  max: number;
+  step?: number;
+  value: number;
+  unit?: string;
+}
+
+const { id, name, label, unit = '', value, ...rest } = Astro.props;
+---
+
+<div class="field">
+  <label for={id}>{label}<output for={id}>{value.toLocaleString('en-US')}{unit}</output></label>
+  <input type="range" id={id} name={name} value={value} data-unit={unit} {...rest} />
+</div>

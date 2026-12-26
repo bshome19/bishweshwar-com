@@ -1,24 +1,16 @@
 ---
 id: case-study-chat-system
-title: "Deep Dive: Building a Real-Time Chat System"
+title: "Case study: a chat system"
+description: "WebSockets, message order, group fan-out, offline delivery and the surprising cost of showing who is online."
 track: case-studies
-module: real-time-chat
-level: all
-duration: 28
+level: intermediate
 prerequisites: [apis-rest-graphql-grpc-websockets, messaging-event-streaming-cdc]
 concepts: [websockets, real-time, presence, message-ordering, fan-out, delivery-receipts, offline-storage]
-tags: [all, case-study, chat, real-time, websockets, messaging]
-interactive:
-  type: architecture-evolution
-  enabled: true
+tags: [case-study, chat, real-time, websockets, messaging]
 order: 3
 ---
 
-# Deep Dive: Building a Real-Time Chat System
-
 A chat system seems simple: Alice sends a message, Bob receives it. But real-time chat at scale involves some of the most interesting challenges in distributed systems: message ordering, delivery guarantees, presence tracking, fan-out to group chats, and supporting offline users.
-
----
 
 ## Version 1: The Polling Approach
 
@@ -30,8 +22,6 @@ Server: Returns new messages since that timestamp
 ```
 
 **Works for**: Very small scale. But at 10,000 users polling every 2 seconds, that's 5,000 requests/second — most returning empty responses. Wasteful.
-
----
 
 ## Version 2: WebSocket Connections
 
@@ -47,8 +37,6 @@ Server pushes to Bob: { type: "message", from: "alice", text: "Hello!" }
 No polling. Messages arrive instantly. But: each connection is a persistent TCP connection that consumes server resources.
 
 **Connection management**: A single server might handle 50,000-100,000 concurrent WebSocket connections (depending on memory and configuration). At 10 million concurrent users, you need 100+ chat servers.
-
----
 
 ## Version 3: Connection Routing
 
@@ -66,7 +54,7 @@ user:bob → server-3
 
 When a message arrives for Bob, the system looks up Bob's server and routes the message there.
 
----
+Save the message to the database before routing it. Redis Pub/Sub forgets a message that nobody is listening for, and connections drop all the time. The live connection is only the fast path. The database is the truth.
 
 ## Version 4: Group Chats and Fan-Out
 
@@ -79,11 +67,9 @@ For a group with 500 members:
 
 **Small groups** (under 100): Fan out at write time. When a message is sent, immediately create a delivery entry for each member. Simple, works well.
 
-**Large groups** (hundreds or thousands): Fan out at read time. Store the message once. When a member opens the group, fetch recent messages. This avoids creating millions of delivery entries for each message in a large group.
+**Large groups** (hundreds or thousands): Fan out at read time. Store the message once. When a member opens the group, fetch recent messages. This avoids creating thousands of delivery entries for each message in a large group.
 
-WhatsApp uses write-time fan-out (groups limited to 1024 members). Slack uses a hybrid approach.
-
----
+A size limit keeps write-time fan-out affordable. WhatsApp, for example, limits groups to 1,024 members.
 
 ## Version 5: Offline Message Delivery
 
@@ -102,9 +88,9 @@ When a user reconnects:
 2. Send all pending messages
 3. Mark as delivered
 
-**Ordering guarantee**: Messages must arrive in the order they were sent. Within a conversation, this means storing and delivering by timestamp or sequence number.
+**Ordering guarantee**: Everyone in a conversation should see the same order. Give each message a sequence number within its conversation. Timestamps are not enough, because servers' clocks differ and two messages can share one.
 
----
+**Duplicates**: A phone that loses its connection sends the message again. Let the client create an ID for each message, and ignore IDs you have already stored.
 
 ## Version 6: Presence ("Online" Indicators)
 
@@ -120,8 +106,6 @@ But with 10 million online users sending heartbeats every 30 seconds: 333,000 he
 - **Lazy presence**: Only check presence when a user opens a chat window, not push notifications for every status change
 - **Presence channels**: Subscribe to presence updates only for users currently visible on screen
 - **Batch presence updates**: Aggregate presence changes and push them periodically rather than individually
-
----
 
 ## Key Architecture Lessons
 

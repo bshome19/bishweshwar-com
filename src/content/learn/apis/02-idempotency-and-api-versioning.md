@@ -1,20 +1,14 @@
 ---
 id: apis-idempotency-versioning
-title: "Making APIs Safe and Evolvable"
+title: "Making APIs safe to retry and easy to change"
+description: "Idempotency keys, versioning, pagination and errors that tell a client what to do next."
 track: apis
-module: api-robustness
 level: intermediate
-duration: 18
 prerequisites: [apis-rest-graphql-grpc-websockets]
 concepts: [idempotency, idempotency-key, api-versioning, pagination, backward-compatibility, retry-safety]
-tags: [intermediate, apis, idempotency, versioning, pagination, robustness]
-interactive:
-  type: idempotency-demo
-  enabled: true
+tags: [apis, idempotency, versioning, pagination, robustness]
 order: 2
 ---
-
-# Making APIs Safe and Evolvable
 
 Two scenarios that every production API will face:
 
@@ -23,8 +17,6 @@ Two scenarios that every production API will face:
 **Scenario 2**: Your API has hundreds of clients. You need to change the shape of a response. Can you do it without breaking every client simultaneously?
 
 These are the problems of **idempotency** and **versioning** — two unglamorous topics that determine whether your API is safe in the real world.
-
----
 
 ## Idempotency: Making Operations Safe to Retry
 
@@ -39,8 +31,7 @@ Some HTTP methods are inherently idempotent:
 
 The fix is **idempotency keys**: the client generates a unique key for each logical operation and includes it in the request. The server uses this key to detect and deduplicate retries.
 
-```python
-# Client sends:
+```http
 POST /orders
 Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 Content-Type: application/json
@@ -53,39 +44,40 @@ Content-Type: application/json
 def create_order(request):
     idempotency_key = request.headers.get('Idempotency-Key')
     
-    # Check if we've seen this key before
-    existing = db.query(
-        "SELECT response FROM idempotency_keys WHERE key = ?",
-        idempotency_key
-    )
-    
-    if existing:
-        # Already processed: return the stored response
-        return existing.response
-    
-    # First time: process the order
-    order = process_new_order(request.body)
-    
-    # Store the key and response atomically
-    db.execute(
-        "INSERT INTO idempotency_keys (key, response, created_at) VALUES (?, ?, ?)",
-        idempotency_key, serialize(order), now()
-    )
-    
-    return order
+    with db.transaction():
+        # The key column is unique. A second request with the same key
+        # waits here until the first commits, then inserts nothing.
+        inserted = db.execute(
+            "INSERT INTO idempotency_keys (key, created_at) VALUES (?, ?) "
+            "ON CONFLICT (key) DO NOTHING",
+            idempotency_key, now()
+        )
+        if inserted.rowcount == 0:
+            return db.query(
+                "SELECT response FROM idempotency_keys WHERE key = ?",
+                idempotency_key
+            ).response
+
+        order = process_new_order(request.body)
+        db.execute(
+            "UPDATE idempotency_keys SET response = ? WHERE key = ?",
+            serialize(order), idempotency_key
+        )
+        return order
 ```
 
-The critical detail: **the insert into the idempotency key table and the order creation must be atomic** — in the same database transaction. Otherwise, a crash between "create order" and "store idempotency key" would result in an order without idempotency protection, and the retry would create a duplicate.
+Two details matter:
 
-**Stripe, one of the most successful payment APIs, requires idempotency keys on all POST requests.** This isn't a nice-to-have — in a system that moves money, duplicate operations are catastrophic.
+- **Claim the key before doing the work.** If you only look the key up first, two retries that arrive together both find nothing, and both create an order. The unique constraint lets only one of them through.
+- **Keep the key and the order in one transaction.** Otherwise a crash between the two leaves an order without a key, and the retry creates a second one.
+
+Store a hash of the request body as well, and reject a key that comes back with a different body. Also scope keys to the customer, so one client can't read another's response. Stripe accepts an `Idempotency-Key` header on all its POST requests, and its documentation is a good model to copy.
 
 ### How Long to Keep Idempotency Keys
 
 Idempotency keys need to be stored long enough that any reasonable retry would be caught, but not forever (that would use unbounded storage).
 
 Typical retention: 24 hours to 7 days. A retry that comes a week after the original request is almost certainly not a network retry — it's a new intent from the user.
-
----
 
 ## API Versioning: Changing Without Breaking
 
@@ -105,11 +97,11 @@ Simple, explicit, easy to understand. The downside: if a client is on v1 and you
 
 **Header versioning**: `Accept: application/vnd.api+json;version=2`
 
-Less visible but keeps URLs clean. The client specifies the desired version in headers. This is what GitHub's API uses.
+Less visible but keeps URLs clean. The client names the version in a header. GitHub uses `X-GitHub-Api-Version`, and Stripe uses `Stripe-Version` with a default for each account. Both use dates as versions.
 
 **Query parameter versioning**: `/users/42?api_version=2`
 
-Simple but often considered inelegant. Stripe uses a variant of this (passing the API version in the request or as an account-level setting).
+Easy to try in a browser, but also easy to forget, so you need a sensible default.
 
 ### The Real Strategy: Additive Changes Only
 
@@ -124,8 +116,6 @@ The best versioning strategy is to **rarely need a new major version**.
 The rule: **only make additive changes. Never remove, rename, or retype existing fields.** Deprecate fields (mark them as deprecated in documentation) but continue returning them. Remove deprecated fields only in a new major version, with a long migration window.
 
 Protocol Buffers (used by gRPC) enforce this naturally: fields are numbered, and you never reuse a field number. You can add new fields (with new numbers) without breaking existing clients.
-
----
 
 ## Pagination: Handling Large Collections
 
@@ -151,13 +141,11 @@ GET /users?limit=20&cursor=def456                      → Users 41-60, cursor="
 
 The cursor is an opaque token that encodes the position (usually the ID or timestamp of the last returned item). The server uses it to query efficiently: `WHERE id > last_seen_id ORDER BY id LIMIT 20`. This uses the index and is always fast, regardless of how deep you are in the list.
 
-Cursor pagination also handles inserts correctly: new items don't shift existing cursors.
+Cursor pagination also handles inserts correctly: new items don't shift existing cursors. The sort key must be unique, or items with the same value get skipped. If you sort by time, add the ID as a tie-breaker: `WHERE (created_at, id) > (?, ?)`.
 
 The trade-off: you can't jump to "page 47." You can only go forward from where you are. For most API use cases (infinite scroll, loading more results), this is fine.
 
 **Keyset pagination** is a variant of cursor pagination where the cursor is explicit (the value of the sort key) rather than opaque. Same performance benefits, more transparent to the client.
-
----
 
 ## Error Design: Telling Clients What Went Wrong
 
@@ -192,8 +180,6 @@ Use appropriate HTTP status codes:
 
 The distinction between 4xx (client errors, don't retry unchanged) and 5xx (server errors, retrying may succeed) is crucial for client retry logic.
 
----
-
 ## Rate Limiting: Protecting Your API
 
 Every public API must be rate-limited. Without limits, a single misconfigured client can consume all your server resources.
@@ -212,8 +198,6 @@ X-RateLimit-Reset: 1625097600
 ```
 
 These headers tell the client exactly when they can resume — enabling them to implement proper backoff without guessing.
-
----
 
 ## The Practical Summary
 

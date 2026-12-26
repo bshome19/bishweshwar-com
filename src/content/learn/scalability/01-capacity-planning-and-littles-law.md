@@ -1,20 +1,15 @@
 ---
 id: scalability-capacity-planning
-title: "How to Know If Your System Can Handle the Load"
+title: "Will it handle the load?"
+description: "Estimate servers, connections, bandwidth and storage on the back of an envelope, then check the estimate with a load test."
 track: scalability
-module: capacity-math
 level: advanced
-duration: 22
 prerequisites: [foundations-latency-throughput]
 concepts: [capacity-planning, littles-law, qps, peak-load, storage-estimation, bandwidth, back-of-envelope]
-tags: [advanced, scalability, capacity-planning, estimation, littles-law]
-interactive:
-  type: capacity-calculator
-  enabled: true
+tags: [scalability, capacity-planning, estimation, littles-law]
+simulator: capacity
 order: 1
 ---
-
-# How to Know If Your System Can Handle the Load
 
 Here's a question that comes up constantly in engineering: "Will this handle our traffic?"
 
@@ -23,8 +18,6 @@ Not "theoretically" — will this specific configuration, with these many server
 The answer requires **capacity planning**: the practice of estimating the resources a system needs based on expected workload, and verifying those estimates before the load arrives.
 
 This isn't precise science. It's informed estimation — back-of-the-envelope calculations that tell you whether you're in the right ballpark. Off by 2x? Fine, you'll tune. Off by 100x? You have the wrong architecture.
-
----
 
 ## Starting Point: What Are the Numbers?
 
@@ -60,8 +53,6 @@ Now you can reason: Can a single server handle 1,740 requests per second? A well
 
 **Storage**: 10M users × 3 posts per day (created, not just viewed) × 1 KB = 30 GB/day of new data. That's ~11 TB/year. Your database planning needs to account for this growth.
 
----
-
 ## Little's Law in Practice
 
 Remember Little's Law from the Foundations track:
@@ -76,7 +67,7 @@ L = λ × W
 
 This is extraordinarily useful for capacity planning:
 
-**Database connection pools**: Your API handles 1,000 QPS. Each database query takes 20ms (W = 0.02s). Therefore L = 1000 × 0.02 = **20 concurrent database queries**. You need at least 20 connections in your pool. With safety margin: 40-50.
+**Database connection pools**: Your API handles 1,000 QPS. Each database query takes 20ms (W = 0.02s). Therefore L = 1000 × 0.02 = **20 concurrent database queries**. That is the average, so 20 connections would leave no room for bursts. Plan for 40-50.
 
 **Thread pools**: Your web server receives 2,000 requests/second. Each request takes 100ms to process (including downstream calls). L = 2000 × 0.1 = **200 concurrent requests**. You need at least 200 threads (or equivalent async capacity). With headroom: 300-400.
 
@@ -84,21 +75,17 @@ This is extraordinarily useful for capacity planning:
 
 Little's Law turns fuzzy "do we have enough capacity?" questions into concrete arithmetic.
 
----
-
 ## The Key Resources to Estimate
 
 **CPU**: How many CPU-seconds of processing does each request require? If each request uses 10ms of CPU, and your server has 8 cores, you can handle 800 requests/second per server (ignoring I/O waits).
 
 **Memory**: How much RAM does your application need? The working set of cached data + in-flight request state + application overhead. If your cache needs 16GB and your application uses 4GB, you need servers with at least 24GB RAM (with headroom).
 
-**Disk I/O**: How many disk reads and writes per second? SSDs handle ~10,000-100,000 IOPS. HDDs handle ~100-200 IOPS. If your database does 5,000 random reads per second, you need SSDs — HDDs can't keep up.
+**Disk I/O**: How many disk reads and writes per second? SSDs handle from ~10,000 IOPS (a typical cloud volume) to about a million (a fast local NVMe drive). HDDs handle ~100-200 IOPS. If your database does 5,000 random reads per second, you need SSDs — HDDs can't keep up.
 
 **Network bandwidth**: How much data enters and leaves each server per second? A 1 Gbps network link supports ~125 MB/s. If each response is 50 KB and you serve 5,000 responses/second, that's 250 MB/s — you need a 10 Gbps link.
 
 **Storage growth**: How fast does your data grow? A system generating 1 GB/day needs 365 GB/year. With replication factor 3, that's 1.1 TB/year of raw storage. Plan for 2-3 years of growth.
-
----
 
 ## Back-of-the-Envelope Math: Useful Approximations
 
@@ -126,13 +113,11 @@ Seconds in a year:    ~30 million
 
 **Network throughput**:
 ```
-1 Gbps = ~125 MB/s of actual payload
+1 Gbps = 125 MB/s, a little less after protocol overhead
 10 Gbps = ~1.25 GB/s
 ```
 
 These approximations let you do quick sanity checks. "Can this handle 100,000 QPS?" → 100K requests × 10ms each = 1000 CPU-seconds per second of real time → need at least 1000 CPU cores → roughly 125 eight-core servers. That's not crazy, but it's a significant fleet. Is the architecture right for this scale?
-
----
 
 ## The Scaling Calculation: When Do We Hit the Wall?
 
@@ -154,8 +139,6 @@ You have about 5 months before you need to either optimize or scale. That's your
 
 This is why capacity planning is done regularly, not once. Growth rates change. New features change the workload profile. Infrastructure costs change.
 
----
-
 ## Load Testing: Verifying Your Estimates
 
 Back-of-the-envelope calculations tell you if you're in the right ballpark. **Load testing** tells you if the real system actually handles the load.
@@ -172,8 +155,6 @@ Back-of-the-envelope calculations tell you if you're in the right ballpark. **Lo
 
 **The critical rule**: Load test against a production-like environment. Testing against a local laptop tells you nothing about how the system behaves with network latency, real database sizes, and production-like concurrency.
 
----
-
 ## The Practical Takeaway
 
 Capacity planning isn't about getting exact numbers. It's about answering three questions:
@@ -183,5 +164,3 @@ Capacity planning isn't about getting exact numbers. It's about answering three 
 2. **When do we hit the wall?** At current growth, how many months until our current resources are insufficient? This determines your planning urgency.
 
 3. **What's the bottleneck?** CPU? Memory? Disk I/O? Network? Database connections? Knowing the bottleneck tells you what to optimize or scale.
-
-In the next lesson, we'll look at how to actually break through those walls — horizontal scaling, the specific bottlenecks that emerge at each scale tier, and the architectural changes required at each order-of-magnitude growth.

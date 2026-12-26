@@ -1,24 +1,18 @@
 ---
 id: golang-production-hardening-profiling
-title: "Production Go Hardening: Timeouts, Graceful Shutdown, pprof, and GOMEMLIMIT"
-description: "Harden Go microservices for real traffic with explicit http.Server and http.Client timeouts, connection reuse, SIGTERM draining, internal-only pprof, GOMEMLIMIT tuning, and wrapped error inspection."
+title: "Hardening a Go service"
+description: "Timeouts, graceful shutdown, safe profiling, memory limits and errors that callers can inspect."
 track: golang-internals
-module: production-operations
 level: advanced
-duration: 22
 prerequisites: [golang-concurrency-channels-worker-pools]
 concepts: [http-timeouts, keep-alive, graceful-shutdown, pprof, gomemlimit, error-wrapping]
-tags: [advanced, golang, production, http, shutdown, pprof, gomemlimit]
+tags: [golang, production, http, shutdown, pprof, gomemlimit]
 order: 3
 ---
-
-# Production Go Hardening: Timeouts, Graceful Shutdown, `pprof`, and `GOMEMLIMIT`
 
 The default examples in Go's standard library docs optimize for brevity, not survival on the public internet. Calling `http.ListenAndServe(":8080", nil)` or `&http.Client{}` leaves your service defenseless against slow clients, hung downstreams, dropped in-flight requests during deploys, and Linux OOM kills.
 
 Here is the minimum hardening baseline every production Go service should ship with.
-
----
 
 ## Never Ship Default `http.Server` or `http.Client`
 
@@ -45,7 +39,7 @@ srv := &http.Server{
 
 ### Hardened `http.Client` and TCP Reuse
 
-By default, `http.DefaultTransport` sets `MaxIdleConnsPerHost: 2`. Under high outbound QPS to a single internal service, 98% of your connections are torn down and re-handshaked on every request.
+By default, `http.DefaultTransport` sets `MaxIdleConnsPerHost: 2`. If 100 requests to one internal service finish at the same time, two connections are kept and 98 are closed, only to be opened again moments later.
 
 ```go
 transport := &http.Transport{
@@ -70,9 +64,7 @@ defer func() {
 }()
 ```
 
-If you call `resp.Body.Close()` without reading the remaining bytes, Go cannot return the underlying TCP socket to the keep-alive pool. Under high QPS, your pod burns ephemeral ports and triggers `TIME_WAIT` exhaustion.
-
----
+If you close an HTTP/1.1 body without reading the rest, Go may have to close the connection instead of reusing it. Under high load, your pod can run out of local ports while old connections sit in `TIME_WAIT`. The limit in the example matters too: for a huge response, closing the connection is cheaper than reading it.
 
 ## Graceful Shutdown on `SIGTERM`
 
@@ -116,8 +108,6 @@ dbPool.Close()
 return nil
 ```
 
----
-
 ## Safe `net/http/pprof` Exposure
 
 Importing `_ "net/http/pprof"` silently registers profiling endpoints onto `http.DefaultServeMux`. If your public server passes `nil` to `ListenAndServe`, you have just exposed live heap, goroutine, and CPU profiles to the entire internet.
@@ -144,17 +134,13 @@ Use `go tool pprof` during incidents to diagnose without guessing:
 - **Memory bloat:** `pprof -inuse_space http://127.0.0.1:6060/debug/pprof/heap`
 - **Leaked/blocked goroutines:** `curl -s http://127.0.0.1:6060/debug/pprof/goroutine?debug=2`
 
----
-
 ## Preventing Exit Code 137 with `GOMEMLIMIT`
 
 By default, Go's GC targets doubling the live heap (`GOGC=100`). In a container with a **1 GiB memory limit**, a service holding a 550 MiB live heap waits until ~1.1 GiB to finish collecting—so the Linux kernel OOM killer sends `SIGKILL` (**Exit Code 137**) before GC even completes.
 
-Setting **`GOMEMLIMIT` to ~85% of the container memory limit** (e.g., `GOMEMLIMIT=870MiB` for a `1Gi` pod limit) tells Go's runtime to run GC more aggressively as memory approaches the soft ceiling, leaving headroom for stacks, runtime overhead, and OS page cache.
+Setting **`GOMEMLIMIT` to ~85% of the container memory limit** (e.g., `GOMEMLIMIT=870MiB` for a `1Gi` pod limit) tells Go's runtime to run GC more aggressively as memory approaches the soft ceiling, leaving headroom for memory that the Go runtime doesn't manage, such as cgo and mapped files.
 
-Keep `GOMEMLIMIT` explicitly paired with Kubernetes `resources.limits.memory`, and watch heap `inuse_space` alongside GC CPU fraction—if your live heap genuinely exceeds `GOMEMLIMIT`, GC will thrash at 100% CPU trying to stay under the ceiling.
-
----
+Keep `GOMEMLIMIT` explicitly paired with Kubernetes `resources.limits.memory`, and watch heap `inuse_space` alongside GC CPU fraction—if your live heap comes close to `GOMEMLIMIT`, the GC runs almost constantly. Go limits it to about half of the CPU, so the service slows down badly instead of stopping. The limit is also soft: a real leak still ends in an OOM kill.
 
 ## Structured Errors with `%w`, `errors.Is`, and `errors.As`
 
@@ -174,8 +160,6 @@ if errors.As(err, &netErr) && netErr.Timeout() {
 ```
 
 Use `%w` when callers should programmatically inspect the underlying cause, and `%v` when you intentionally want to hide an internal dependency error behind a stable boundary.
-
----
 
 ## Summary Checklist
 

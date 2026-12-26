@@ -1,0 +1,72 @@
+---
+import Choice from './Choice.astro';
+import Range from './Range.astro';
+import Sim from './Sim.astro';
+
+const { level } = Astro.props as { level?: 2 | 3 };
+---
+
+<Sim sim="http-retries" level={level}>
+  <Fragment slot="intro">
+    1,000 clients call a server at the same moment. Each failed call takes 100 ms and is then retried.
+  </Fragment>
+  <Fragment slot="controls">
+    <Range id="retry-fail" name="fail" label="Calls that fail" min={0} max={100} step={5} value={80} unit="%" />
+    <Range id="retry-max" name="retries" label="Retries" min={0} max={5} value={3} />
+    <Range id="retry-delay" name="delay" label="First delay" min={100} max={800} step={100} value={400} unit=" ms" />
+    <Choice
+      id="retry-strategy"
+      name="strategy"
+      label="Wait before a retry"
+      options={{ immediate: 'No wait', exponential: 'Exponential', 'full-jitter': 'Exponential with jitter' }}
+    />
+  </Fragment>
+  <dl class="figures">
+    <div><dt>Calls the server gets</dt><dd data-out="attempts"></dd></div>
+    <div><dt>Clients that succeed</dt><dd data-out="ok"></dd></div>
+    <div><dt>Biggest retry spike</dt><dd data-out="peak"></dd></div>
+  </dl>
+  <figure>
+    <div class="columns" data-out="chart" aria-hidden="true"></div>
+    <figcaption class="muted">Calls reaching the server in each 100 ms, over 4 seconds</figcaption>
+  </figure>
+  <p class="sim-note" data-out="note" aria-live="polite"></p>
+</Sim>
+
+<script>
+  import { runRetries, type RetryConfig } from '../../lib/sim/retries';
+  import { bindSim, integer } from '../../lib/sim/ui';
+
+  bindSim('http-sim', (v, sim) => {
+    const clients = 1000;
+    const { attempts, succeeded, slots, slotMs } = runRetries({
+      clients,
+      failureRate: Number(v.fail) / 100,
+      maxRetries: Number(v.retries),
+      baseDelayMs: Number(v.delay),
+      strategy: v.strategy as RetryConfig['strategy'],
+      seed: 1,
+    });
+    const peak = Math.max(...slots.slice(1));
+    sim.out('attempts', integer(attempts));
+    sim.out('ok', integer(succeeded));
+    sim.out('peak', `${integer(peak)} in 0.1 s`);
+    sim.part('chart').replaceChildren(
+      ...slots.map((count, i) => {
+        const column = document.createElement('span');
+        column.title = `${(i * slotMs) / 1000} s: ${integer(count)} calls`;
+        const fill = document.createElement('i');
+        fill.style.height = `${(count / clients) * 100}%`;
+        column.append(fill);
+        return column;
+      }),
+    );
+    const times = (attempts / clients).toFixed(1);
+    const advice = {
+      immediate: 'Without a wait, every failure turns into another call at once.',
+      exponential: 'The waits get longer, but all clients still come back together.',
+      'full-jitter': 'Random waits spread the same retries out, so the server never sees them as one spike.',
+    }[v.strategy];
+    sim.out('note', `The server handles ${times} times the original load. ${advice}`);
+  });
+</script>

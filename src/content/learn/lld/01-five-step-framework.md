@@ -1,26 +1,18 @@
 ---
 id: lld-framework
-title: "From Requirements to Working Code: How to Design Software"
+title: "From requirements to working code"
+description: "Design a parking lot step by step: the domain, responsibilities, interfaces, composition and tests."
 track: lld
-module: design-process
 level: intermediate
-duration: 22
 prerequisites: []
 concepts: [domain-modeling, requirements-analysis, class-design, interface-design, composition, encapsulation]
-tags: [intermediate, lld, object-oriented, design-process, domain-modeling]
-interactive:
-  type: class-diagram
-  enabled: true
+tags: [lld, object-oriented, design-process, domain-modeling]
 order: 1
 ---
-
-# From Requirements to Working Code: How to Design Software
 
 There's a moment in every project where you have requirements and need to write code. Between those two things is a gap — and how you cross that gap determines whether your code is a pleasure to work with or a minefield of hidden dependencies.
 
 This lesson is about the process of designing software: how you go from "the system should do X" to a set of classes, interfaces, and relationships that make X easy to implement, test, and change.
-
----
 
 ## The Problem: Why Code Rots
 
@@ -36,8 +28,6 @@ This isn't bad luck. It's the result of design decisions (or lack thereof) that 
 
 Good design prevents these problems not by being clever, but by being deliberate about boundaries, dependencies, and responsibilities.
 
----
-
 ## Step 1: Understand the Domain
 
 Before writing any code, understand the domain — the real-world concepts your software models.
@@ -52,8 +42,6 @@ What are the real-world concepts?
 - Vehicles pay a **fee** when leaving, based on duration
 
 These real-world concepts become your **domain entities** — the core classes in your system. Notice that the domain entities aren't about implementation details (databases, APIs, UI) — they're about the *problem space*.
-
----
 
 ## Step 2: Identify Responsibilities
 
@@ -71,8 +59,6 @@ For each domain entity, ask: **what does this entity know, and what can it do?**
 
 The **Single Responsibility Principle** says each class should have one reason to change. ParkingSpot doesn't calculate fees — that's ParkingLot's responsibility (or a separate FeeCalculator). ParkingSpot just knows about spots.
 
----
-
 ## Step 3: Define Interfaces, Not Implementations
 
 Here's the key design insight: **depend on abstractions, not on concrete implementations**.
@@ -83,7 +69,7 @@ Instead of ParkingLot directly knowing about a specific fee calculation algorith
 # Bad: ParkingLot is coupled to a specific fee calculation
 class ParkingLot:
     def calculate_fee(self, ticket):
-        hours = (now() - ticket.entry_time).total_hours()
+        hours = (datetime.now() - ticket.entry_time).total_seconds() / 3600
         return hours * 10  # $10/hour, hardcoded
 ```
 
@@ -92,22 +78,22 @@ Define an interface (or abstract class) that separates the "what" from the "how"
 ```python
 # Good: ParkingLot depends on an abstraction
 class FeeStrategy:
-    def calculate(self, ticket) -> float:
+    def calculate(self, ticket, now) -> float:
         raise NotImplementedError
 
 class HourlyFeeStrategy(FeeStrategy):
     def __init__(self, rate_per_hour):
         self.rate = rate_per_hour
     
-    def calculate(self, ticket):
-        hours = (now() - ticket.entry_time).total_hours()
+    def calculate(self, ticket, now):
+        hours = (now - ticket.entry_time).total_seconds() / 3600
         return math.ceil(hours) * self.rate
 
 class FlatRateFeeStrategy(FeeStrategy):
     def __init__(self, flat_rate):
         self.rate = flat_rate
     
-    def calculate(self, ticket):
+    def calculate(self, ticket, now):
         return self.rate
 
 class ParkingLot:
@@ -115,14 +101,12 @@ class ParkingLot:
         self.fee_strategy = fee_strategy
     
     def calculate_fee(self, ticket):
-        return self.fee_strategy.calculate(ticket)
+        return self.fee_strategy.calculate(ticket, datetime.now())
 ```
 
 Now ParkingLot doesn't care how fees are calculated. You can switch between hourly, flat-rate, time-of-day, or any future pricing model without modifying ParkingLot. The pricing logic is isolated, testable, and swappable.
 
 This isn't over-engineering — it's the **Strategy pattern**, and it emerges naturally when you separate the "what varies" from the "what stays the same."
-
----
 
 ## Step 4: Composition Over Inheritance
 
@@ -166,8 +150,6 @@ The composition approach is more flexible — adding a new vehicle type doesn't 
 
 **Use inheritance when**: There's a genuine "is-a" relationship AND the parent class represents a meaningful abstraction (not just code reuse). Use **composition when**: You're combining behaviors from multiple sources, or when the relationship is more "has-a" or "uses-a."
 
----
-
 ## Step 5: Design for Testability
 
 Code that's well-designed is naturally testable. If your code is hard to test, that's usually a signal that the design has problems.
@@ -176,7 +158,7 @@ Code that's well-designed is naturally testable. If your code is hard to test, t
 ```python
 class ParkingLot:
     def calculate_fee(self, ticket):
-        hours = (datetime.now() - ticket.entry_time).total_hours()
+        hours = (datetime.now() - ticket.entry_time).total_seconds() / 3600
         rate = Database.get_rate()  # Hard-coded database dependency
         return hours * rate
 ```
@@ -200,8 +182,6 @@ assert lot.calculate_fee(ticket) == 20  # 2 hours × $10
 
 **Dependency injection** — passing dependencies in rather than creating them internally — is the key technique. It lets you substitute test doubles (fakes, mocks, stubs) during testing.
 
----
-
 ## The Design Process Summary
 
 1. **Understand the domain**: What are the real-world concepts?
@@ -211,5 +191,3 @@ assert lot.calculate_fee(ticket) == 20  # 2 hours × $10
 5. **Design for testability**: Inject dependencies, avoid hidden state
 
 This process isn't linear — you'll iterate, discover new entities, move responsibilities between classes. That's normal. The goal isn't a perfect design on the first try — it's a design that's easy to evolve as you learn more.
-
-In the next lesson, we'll go deeper into the SOLID principles — the five specific design guidelines that, when you understand their motivation, make most design decisions obvious.

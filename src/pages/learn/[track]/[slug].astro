@@ -1,87 +1,117 @@
 ---
-import LearnLayout from '../../../layouts/LearnLayout.astro';
-import { getCollection } from 'astro:content';
-
-// Simulators
-import HttpRequestSimulator from '../../../components/learn/simulators/HttpRequestSimulator.astro';
-import CacheSimulator from '../../../components/learn/simulators/CacheSimulator.astro';
-import ConsistentHashingSimulator from '../../../components/learn/simulators/ConsistentHashingSimulator.astro';
-import RateLimiterSimulator from '../../../components/learn/simulators/RateLimiterSimulator.astro';
-import QueueBackpressureSimulator from '../../../components/learn/simulators/QueueBackpressureSimulator.astro';
-import LruCachePlayground from '../../../components/learn/simulators/LruCachePlayground.astro';
-import CapacityCalculator from '../../../components/learn/simulators/CapacityCalculator.astro';
-import ArchitectureTradeoffGame from '../../../components/learn/simulators/ArchitectureTradeoffGame.astro';
+import { render } from 'astro:content';
+import LessonSim from '../../../components/sim/LessonSim.astro';
+import { LEARN_TRACKS, LEVEL_LABELS } from '../../../data/learnCurriculum';
+import ArticleLayout from '../../../layouts/ArticleLayout.astro';
+import { getLessons, lessonHref, lessonSlug, readingMinutes, trackHref } from '../../../lib/content';
 
 export async function getStaticPaths() {
-  const allLessons = await getCollection('learn', ({ data }) => !data.draft);
-
-  return allLessons.map((lesson) => {
-    const cleanSlug = lesson.slug.split('/').pop()?.replace(/^\d+-/, '') || lesson.slug;
-
-    // Find siblings in same track for pagination
-    const trackLessons = allLessons
-      .filter((l) => l.data.track === lesson.data.track)
-      .sort((a, b) => (a.data.order || 0) - (b.data.order || 0));
-
-    const curIdx = trackLessons.findIndex((l) => l.id === lesson.id);
-    const prev = curIdx > 0 ? trackLessons[curIdx - 1] : undefined;
-    const next = curIdx < trackLessons.length - 1 ? trackLessons[curIdx + 1] : undefined;
-
-    return {
-      params: {
-        track: lesson.data.track,
-        slug: cleanSlug,
-      },
-      props: {
-        lesson,
-        prevLesson: prev
-          ? {
-              title: prev.data.title,
-              href: `/learn/${prev.data.track}/${prev.slug.split('/').pop()?.replace(/^\d+-/, '') || prev.slug}`,
-            }
-          : undefined,
-        nextLesson: next
-          ? {
-              title: next.data.title,
-              href: `/learn/${next.data.track}/${next.slug.split('/').pop()?.replace(/^\d+-/, '') || next.slug}`,
-            }
-          : undefined,
-      },
-    };
-  });
+  const lessons = await getLessons();
+  return lessons.map((lesson, i) => ({
+    params: { track: lesson.data.track, slug: lessonSlug(lesson) },
+    props: {
+      lesson,
+      next: lessons[i + 1],
+      previous: lessons[i - 1],
+      prerequisites: lessons.filter((l) => lesson.data.prerequisites.includes(l.data.id)),
+    },
+  }));
 }
 
-const { lesson, prevLesson, nextLesson } = Astro.props;
-const { Content } = await lesson.render();
-const cleanSlug = lesson.slug.split('/').pop()?.replace(/^\d+-/, '') || lesson.slug;
-const interactiveType = lesson.data.interactive?.enabled ? lesson.data.interactive?.type : null;
+const { lesson, next, previous, prerequisites } = Astro.props;
+const { title, description, track, level, simulator, id } = lesson.data;
+const { Content, headings } = await render(lesson);
+const trail = [
+  { name: 'Learn', href: '/learn/' },
+  { name: LEARN_TRACKS[track].title, href: trackHref(track) },
+];
 ---
 
-<LearnLayout
-  title={lesson.data.title}
-  description={lesson.data.description}
-  trackId={lesson.data.track}
-  level={lesson.data.level}
-  duration={lesson.data.duration}
-  prerequisites={lesson.data.prerequisites}
-  concepts={lesson.data.concepts}
-  tags={lesson.data.tags}
-  prevLesson={prevLesson}
-  nextLesson={nextLesson}
-  lessonId={lesson.data.id || cleanSlug}
->
-  <!-- Interactive Simulator Injection if enabled -->
-  {interactiveType === 'http-request-simulator' && <HttpRequestSimulator />}
-  {interactiveType === 'cache-simulator' && <CacheSimulator />}
-  {interactiveType === 'consistent-hashing' && <ConsistentHashingSimulator />}
-  {interactiveType === 'rate-limiter' && <RateLimiterSimulator />}
-  {interactiveType === 'queue-backpressure' && <QueueBackpressureSimulator />}
-  {interactiveType === 'lru-cache' && <LruCachePlayground />}
-  {interactiveType === 'capacity-calculator' && <CapacityCalculator />}
-  {(interactiveType === 'tradeoff-game' || interactiveType === 'architecture-tradeoff') && (
-    <ArchitectureTradeoffGame />
-  )}
+<ArticleLayout {title} {description} {trail} {headings}>
+  <Fragment slot="meta">
+    <p>{LEVEL_LABELS[level]}, {readingMinutes(lesson.body)} minute read</p>
+    {
+      prerequisites.length > 0 && (
+        <p>
+          Read first:{' '}
+          {prerequisites.map((l, i) => (
+            <>
+              {i > 0 && ', '}
+              <a href={lessonHref(l)}>{l.data.title}</a>
+            </>
+          ))}
+        </p>
+      )
+    }
+  </Fragment>
 
-  <!-- Markdown Lesson Body -->
   <Content />
-</LearnLayout>
+
+  <div slot="after" class="after">
+    {simulator && <LessonSim sim={simulator} />}
+    <label class="done">
+      <input type="checkbox" data-lesson={id} />
+      <span>I have read this lesson</span>
+    </label>
+    <p class="muted" data-storage-note hidden>Your browser blocks storage, so this will not be remembered.</p>
+    <nav aria-label="Lessons">
+      {
+        next && (
+          <p>
+            Next: <a href={lessonHref(next)}>{next.data.title}</a>
+          </p>
+        )
+      }
+      {
+        previous && (
+          <p>
+            Previous: <a href={lessonHref(previous)}>{previous.data.title}</a>
+          </p>
+        )
+      }
+    </nav>
+  </div>
+</ArticleLayout>
+
+<script>
+  import { readProgress, writeProgress } from '../../../lib/progress';
+
+  const box = document.querySelector<HTMLInputElement>('[data-lesson]')!;
+  const id = box.dataset.lesson!;
+  box.checked = readProgress().has(id);
+  box.addEventListener('change', () => {
+    const progress = readProgress();
+    if (box.checked) progress.add(id);
+    else progress.delete(id);
+    document.querySelector<HTMLElement>('[data-storage-note]')!.hidden = writeProgress(progress);
+  });
+</script>
+
+<style>
+  .after {
+    margin-top: 3rem;
+    display: grid;
+    gap: 1.25rem;
+    font-size: 1.06rem;
+  }
+
+  .done {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 2.75rem;
+    width: fit-content;
+    cursor: pointer;
+  }
+
+  .done input {
+    width: 1.3rem;
+    height: 1.3rem;
+    accent-color: var(--accent-primary);
+  }
+
+  nav {
+    display: grid;
+    gap: 0.4rem;
+  }
+</style>

@@ -1,0 +1,43 @@
+---
+import { SIMULATORS } from '../../data/simulators';
+import { lessonHref, readingMinutes, type Lesson } from '../../lib/content';
+
+interface Props {
+  lessons: Lesson[];
+}
+---
+
+<ul class="rows">
+  {
+    Astro.props.lessons.map((lesson) => (
+      <li>
+        <h2 class="title">
+          <a href={lessonHref(lesson)}>{lesson.data.title}</a>
+        </h2>
+        <p>{lesson.data.description}</p>
+        <p class="aside">
+          {readingMinutes(lesson.body)} min
+          {lesson.data.simulator && <span class="extra">Simulator: {SIMULATORS[lesson.data.simulator].title}</span>}
+          <span class="extra" data-read={lesson.data.id} hidden>
+            Read
+          </span>
+        </p>
+      </li>
+    ))
+  }
+</ul>
+
+<script>
+  import { readProgress } from '../../lib/progress';
+
+  const done = readProgress();
+  document.querySelectorAll<HTMLElement>('[data-read]').forEach((mark) => {
+    mark.hidden = !done.has(mark.dataset.read!);
+  });
+</script>
+
+<style>
+  .extra {
+    display: block;
+  }
+</style>

@@ -1,26 +1,18 @@
 ---
 id: machine-coding-parking-lot
-title: "Building a Parking Lot System from Scratch"
+title: "Build a parking lot"
+description: "Turn a vague request into working Python, with pricing you can swap and safe concurrent access."
 track: machine-coding
-module: oop-implementation
 level: advanced
-duration: 35
 prerequisites: [lld-framework, lld-solid-principles]
 concepts: [domain-modeling, strategy-pattern, composition, thread-safety, concurrent-access]
-tags: [advanced, machine-coding, parking-lot, oop, implementation]
-interactive:
-  type: code-playground
-  enabled: true
+tags: [machine-coding, parking-lot, oop, implementation]
 order: 1
 ---
-
-# Building a Parking Lot System from Scratch
 
 This is a hands-on design exercise. We'll take a seemingly simple problem — managing a parking lot — and discover how many interesting design decisions hide inside it.
 
 The goal isn't to produce a "correct answer." It's to practice the skill of going from vague requirements to working, well-structured code, discovering the hard parts as they naturally emerge.
-
----
 
 ## The Requirements (Deliberately Vague)
 
@@ -32,8 +24,6 @@ Design a parking lot management system that:
 - Calculates parking fees
 
 That's it. Real requirements are always vague. Part of the skill is asking the right clarifying questions.
-
----
 
 ## Clarifying Questions (That Change the Design)
 
@@ -57,8 +47,6 @@ If yes: we need a database layer.
 If no: in-memory is fine.
 *We'll design the interface so persistence can be added later, but implement in-memory.*
 
----
-
 ## The Domain Model
 
 From our requirements, the core entities:
@@ -66,7 +54,7 @@ From our requirements, the core entities:
 ```python
 from enum import Enum
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from threading import Lock
 from typing import Optional
 import uuid
@@ -124,8 +112,6 @@ class ParkingSpot:
 
 Notice: `ParkingSpot` doesn't know about fees, tickets, or the parking lot. It only knows about spots and vehicles. Single responsibility.
 
----
-
 ## The Ticket and Fee System
 
 ```python
@@ -164,8 +150,6 @@ class FlatRateFeeStrategy(FeeStrategy):
 
 The Strategy pattern here isn't over-engineering — it's the natural way to support multiple pricing models without modifying the parking lot code.
 
----
-
 ## The Parking Lot: Thread-Safe Coordination
 
 ```python
@@ -195,7 +179,7 @@ class ParkingLot:
                 id=str(uuid.uuid4()),
                 vehicle=vehicle,
                 spot=spot,
-                entry_time=datetime.now()
+                entry_time=datetime.now(timezone.utc)
             )
             self.active_tickets[vehicle.license_plate] = ticket
             return ticket
@@ -207,7 +191,7 @@ class ParkingLot:
                 raise ValueError(f"No active ticket for {license_plate}")
             
             # Calculate fee
-            ticket.exit_time = datetime.now()
+            ticket.exit_time = datetime.now(timezone.utc)
             ticket.fee = self.fee_strategy.calculate(
                 ticket.entry_time, ticket.exit_time, ticket.vehicle.vehicle_type
             )
@@ -242,9 +226,11 @@ class ParkingLot:
 
 2. **Smallest-fit-first allocation**: We assign the smallest available spot that fits the vehicle. This prevents cars from taking up large spots that trucks need.
 
-3. **Separation of concerns**: ParkingLot coordinates, ParkingSpot manages individual spots, FeeStrategy calculates fees. Each can be tested independently.
+3. **Times in UTC**: With local time, a car parked while the clocks change would pay for an hour too many or too few.
 
----
+4. **A simple search**: `_find_available_spot` looks at every spot. That is fine for 60. For thousands, keep a list of free spots for each size.
+
+5. **Separation of concerns**: ParkingLot coordinates, ParkingSpot manages individual spots, FeeStrategy calculates fees. Each can be tested independently.
 
 ## Using the System
 
@@ -274,8 +260,6 @@ completed_ticket = lot.exit("ABC-123")
 print(f"Fee: ${completed_ticket.fee}")
 print(f"Available spots: {lot.available_spots()}")
 ```
-
----
 
 ## What We Learned
 

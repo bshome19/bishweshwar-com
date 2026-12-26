@@ -1,20 +1,14 @@
 ---
 id: foundations-latency-throughput
-title: "Latency & Throughput: Why 100ms Is Actually Forever"
+title: "Latency and throughput"
+description: "What makes a system fast, why averages hide the slow requests, and how Little's law connects load to concurrency."
 track: foundations
-module: performance-fundamentals
 level: beginner
-duration: 20
 prerequisites: [foundations-what-is-system-design]
 concepts: [latency, throughput, percentiles, queuing-theory, response-time]
-tags: [beginner, foundations, performance, measurement]
-interactive:
-  type: latency-simulator
-  enabled: true
+tags: [foundations, performance, measurement]
 order: 2
 ---
-
-# Latency & Throughput: Why 100ms Is Actually Forever
 
 Here's a question that seems obvious but has a surprising answer:
 
@@ -24,8 +18,6 @@ Here's a question that seems obvious but has a surprising answer:
 
 These questions lead to two of the most fundamental concepts in all of systems engineering: **latency** and **throughput**. They sound like jargon, but they're actually just precise names for two different things we mean when we say a system is "fast."
 
----
-
 ## What Latency Actually Is
 
 Latency is **how long one thing takes**. A single request, a single query, a single operation. The time from "I sent the request" to "I got the response back."
@@ -34,20 +26,15 @@ When your browser loads a page, the latency is the time from pressing Enter to s
 
 Latency matters because **humans notice it**. And humans are more sensitive to latency than most engineers assume.
 
-Research by Google and Microsoft found that:
-- A **100ms** delay in page load reduced conversions by 1%
-- A **1 second** delay reduced conversions by 7%
-- A **3 second** delay — about what many people consider "a bit slow" — reduced conversions by 40%
+Two often quoted results from the 2000s: Amazon found that every extra **100ms** cost about 1% of sales, and Google saw about 20% fewer searches when results took **half a second** longer. Your numbers will differ, but the direction rarely does.
 
-And that's just e-commerce. In gaming, anything above 50ms in a latency-sensitive situation is noticeable. In trading systems, microseconds matter.
+In gaming, anything above 50ms in a latency-sensitive situation is noticeable. In trading systems, microseconds matter.
 
 But here's the thing that surprised me when I first learned it: **100ms is not a moment**. It's a long time.
 
-Light in a vacuum travels 300,000 km per second. At that speed, in 100ms, light could circle the Earth twice and a half. But in a fiber optic cable? Light travels at about 2/3 of its vacuum speed. A packet traveling from New York to London and back — about 11,000 km round trip — takes roughly 70ms at the speed of light. **Just the physics of the distance** consumes most of your latency budget before your code even runs.
+Light in a vacuum travels 300,000 km per second. In 100ms it could travel three quarters of the way around the Earth. In a fiber optic cable, light only reaches about 2/3 of that speed. A packet traveling from New York to London and back covers about 11,000 km, which takes at least 55ms in fiber, and 70 to 80ms on real routes. **Just the physics of the distance** consumes most of your latency budget before your code even runs.
 
 This is why datacenter location matters. This is why CDNs (content delivery networks) exist. You can't beat physics by writing faster code.
-
----
 
 ## The Latency Numbers Everyone Should Know
 
@@ -72,7 +59,7 @@ Send packet from US to Europe:   150,000,000 ns  (150 ms)
 
 *Rough numbers from Jeff Dean's famous talk at Google. Pin these in your brain.*
 
-Look at the gap between RAM (100ns) and disk (10ms for a seek). That's a **100,000x difference**. If reading from RAM is equivalent to picking up something from your desk, then reading from disk is equivalent to walking around your house for 20 minutes to find it.
+Look at the gap between RAM (100ns) and disk (10ms for a seek). That's a **100,000x difference**. If reading from RAM took one second, a disk seek would take more than a day.
 
 This is why a database that fits in memory is fundamentally different from one that has to read from disk. Not marginally better — orders-of-magnitude different.
 
@@ -86,8 +73,6 @@ Now add the reality that a "simple" web request might involve:
 7. Rendering the response
 
 Each step compounds. Five database queries that each take 20ms are 100ms, and that's before you've accounted for network time or rendering.
-
----
 
 ## The Latency Trap: Averages Lie
 
@@ -108,7 +93,7 @@ Consider this distribution:
 99.9% of requests complete in: 2000ms
 ```
 
-Average: maybe 35ms. Looks great.
+The average is somewhere around 25ms. Looks great.
 
 But if you have 10,000 requests per second, the **99th percentile** means 100 requests per second are taking over 100ms. The **99.9th percentile** means 10 requests per second are hanging for 2 full seconds. Those are your screaming users. Your average never surfaces them.
 
@@ -121,8 +106,6 @@ This is why the industry measures **percentiles**, not averages:
 When a system specification says "p99 latency under 50ms," it means the slowest 1% of requests must complete within 50ms. That's a meaningful commitment.
 
 > **Why p99 matters so much**: At scale, unlikely events become frequent. 1% of requests might seem negligible. At 10,000 requests per second, that's 100 requests per second experiencing the bad path. Across millions of users per day, thousands of people have a terrible experience every single day.
-
----
 
 ## What Causes Latency? The Three Sources
 
@@ -139,8 +122,6 @@ The time your system spends actually working: running queries, executing code, s
 
 When a system is slow, your first job is to figure out which of these three is the bottleneck. Optimizing processing delay when your issue is propagation delay is like tuning a race car engine when the problem is that you need to drive 1000km.
 
----
-
 ## Throughput: The Other Kind of "Fast"
 
 Latency is about individual operations. Throughput is about **how much work a system can do per unit of time**.
@@ -154,8 +135,6 @@ Imagine a restaurant with one table. One couple is seated, waits, is served, and
 Now the restaurant adds 10 tables. Throughput goes way up. But on a busy Saturday night, there's a 30-minute wait for a table. Latency has increased, even though throughput improved dramatically.
 
 In software systems, this manifests as **queuing**. When requests arrive faster than they can be processed, they queue up. Each request in the queue waits for all previous requests to finish. This additional wait time is called **queuing latency**, and it's often the dominant component of overall latency in high-load systems.
-
----
 
 ## Little's Law: The Most Useful Equation in Systems Engineering
 
@@ -172,15 +151,13 @@ Where:
 
 This is powerful because it lets you calculate any one of these from the other two.
 
-**Example 1**: Your database handles 100 queries per second (λ = 100). The average query takes 50ms (W = 0.05s). Therefore L = 100 × 0.05 = **5 queries in flight at any given moment**. That means you need at least 5 database connections in your connection pool, or queries will wait.
+**Example 1**: Your database handles 100 queries per second (λ = 100). The average query takes 50ms (W = 0.05s). Therefore L = 100 × 0.05 = **5 queries in flight at any given moment**. Five connections would only be enough if the queries arrived perfectly evenly. They don't, so a real pool needs some headroom, perhaps 10 to 15.
 
 **Example 2**: You want maximum latency of 200ms (W = 0.2s) and you're seeing on average 50 requests queued (L = 50). Therefore λ = 50 / 0.2 = **250 requests per second** is your maximum throughput before latency exceeds 200ms.
 
 **Example 3**: Your queue is backing up (L keeps growing). Little's Law tells you why: either requests are arriving faster than you can process them (λ is growing), or your processing is getting slower (W is growing). You need to know which.
 
 Little's Law won't solve your problems, but it gives you a framework to reason about whether your capacity matches your load.
-
----
 
 ## Why "Fast Enough" Depends Entirely on Context
 
@@ -202,8 +179,6 @@ A game sending player position updates should be under 20ms — humans can feel 
 
 Before you optimize anything, ask: "What does fast *enough* mean here?" Then measure where you actually are. Then close the gap, if there is one.
 
----
-
 ## The Practical Upshot
 
 Here's what this all means in practice when you're designing or debugging a system:
@@ -217,5 +192,3 @@ Here's what this all means in practice when you're designing or debugging a syst
 4. **Scale for throughput, optimize for latency.** Adding more machines increases throughput. Making each operation faster reduces latency. You usually need both levers.
 
 5. **Know the fundamental numbers.** L1 cache: 1ns. RAM: 100ns. SSD: 100μs. Disk: 10ms. Datacenter network: 0.5ms. These belong in your intuition, not in a reference you look up.
-
-In the next lesson, we'll go deeper into what's actually happening inside the machine — the CPU, memory hierarchy, and I/O stack that these numbers come from. Once you understand *why* RAM is 100,000x faster than disk, you'll never look at a database architecture the same way.

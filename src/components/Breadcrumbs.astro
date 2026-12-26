@@ -1,0 +1,10 @@
+---
+interface Props {
+  /** The pages above this one. The current page is in the heading right below. */
+  trail: { name: string; href: string }[];
+}
+---
+
+<nav class="breadcrumbs" aria-label="Breadcrumbs">
+  <ol>{Astro.props.trail.map(({ name, href }) => <li><a href={href}>{name}</a></li>)}</ol>
+</nav>

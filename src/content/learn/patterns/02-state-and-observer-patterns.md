@@ -1,26 +1,18 @@
 ---
 id: patterns-distributed
-title: "Distributed Patterns: When Your System Spans Multiple Machines"
+title: "Patterns for distributed systems"
+description: "Sagas, CQRS, event sourcing, sidecars and the strangler fig, with what each one costs."
 track: patterns
-module: distributed-patterns
 level: intermediate
-duration: 22
 prerequisites: [patterns-strategy, distributed-systems-cap-pacelc]
 concepts: [saga, cqrs, circuit-breaker-pattern, outbox-pattern, event-sourcing, sidecar, ambassador]
-tags: [intermediate, patterns, distributed, saga, cqrs, event-sourcing]
-interactive:
-  type: saga-visualizer
-  enabled: true
+tags: [patterns, distributed, saga, cqrs, event-sourcing]
 order: 2
 ---
-
-# Distributed Patterns: When Your System Spans Multiple Machines
 
 The classic Gang of Four patterns (Strategy, Observer, Factory, etc.) were designed for single-process systems. When your system spans multiple processes, networks, and databases, an entirely new category of problems emerges — and with them, a new set of patterns.
 
 These distributed patterns exist because of one fundamental reality: **you can't have atomic transactions across network boundaries without significant cost**. Everything in this lesson is a consequence of that fact.
-
----
 
 ## The Saga Pattern: Distributed Transactions Without Locks
 
@@ -48,7 +40,7 @@ Step 1 compensation: Cancel Flight Reservation → publish "FlightCancelled"
 
 **The hard truth about sagas**: Compensating transactions aren't always possible. You can un-reserve a flight, but you can't un-send an email. You can't un-charge a credit card (you can *refund*, which is a different operation). Design your saga steps so that the irreversible actions happen last — after everything reversible has succeeded.
 
----
+Sagas also have no isolation. While one is running, other requests can see the reserved flight of a trip that will be cancelled. Mark such records as pending. And each step must save its change and publish its event together, which is a job for the outbox pattern from the messaging track.
 
 ## CQRS: Separating Reads from Writes
 
@@ -68,7 +60,7 @@ Write path:                          Read path:
 The **write model** is optimized for consistency and validation (a normalized relational database). The **read model** is optimized for queries (a denormalized view, a search index, a materialized view). Events from the write model asynchronously update the read model.
 
 **When CQRS makes sense**:
-- Read and write loads differ by 100x or more
+- Read and write loads are very different, and have to scale separately
 - Read views are complex aggregations of multiple entities
 - You need different storage technologies for reads vs writes (e.g., write to PostgreSQL, read from Elasticsearch)
 
@@ -77,8 +69,6 @@ The **write model** is optimized for consistency and validation (a normalized re
 - Teams that don't need the operational complexity of maintaining two data stores
 
 **The trade-off**: The read model is **eventually consistent** with the write model. There's a delay between writing data and seeing it in the read model. For most applications this is sub-second, but it exists. Design your UI to handle it.
-
----
 
 ## Event Sourcing: Storing Events Instead of State
 
@@ -111,8 +101,6 @@ Event sourcing (store events):
 
 **Event sourcing pairs naturally with CQRS**: Events are the write model. Projections (derived from replaying events) are the read model.
 
----
-
 ## The Sidecar Pattern: Adding Capabilities Without Changing Code
 
 **The problem**: You need to add functionality (logging, monitoring, configuration, networking) to a service, but you don't want to modify the service's code.
@@ -136,8 +124,6 @@ Event sourcing (store events):
 
 The sidecar pattern is foundational to service mesh architectures. Every service in a mesh gets an Envoy sidecar that handles the networking concerns.
 
----
-
 ## The Strangler Fig Pattern: Replacing Systems Gradually
 
 **The problem**: You need to replace a legacy system with a new one, but you can't do a big-bang migration (too risky) and can't run both systems indefinitely.
@@ -158,13 +144,11 @@ Phase N:  All traffic → New System
           Old System → decommissioned
 ```
 
-A routing layer (API gateway, load balancer, or DNS-based routing) directs requests to the old or new system based on the URL path or feature flag.
+A routing layer (an API gateway or load balancer) directs requests to the old or new system based on the URL path or feature flag.
 
 **The key discipline**: Each migrated feature must be fully verified before moving to the next. If the new system breaks, traffic for that feature can be instantly routed back to the old system.
 
 This is how most large-scale system migrations actually work. The "rewrite from scratch" approach almost always takes longer than planned and risks introducing new bugs. The strangler fig approach delivers incremental value and has an escape hatch at every step.
-
----
 
 ## Choosing Distributed Patterns
 

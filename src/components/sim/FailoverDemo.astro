@@ -1,0 +1,252 @@
+---
+/** Live demo of a rate limit surviving a Redis outage. Every mark is one request, drawn as a stitch. */
+---
+
+<div class="failover" data-failover>
+  <div class="controls">
+    <button type="button" class="btn btn-primary" data-toggle>Take Redis down</button>
+    <button type="button" class="btn" data-pause>Pause</button>
+  </div>
+  <div class="chart">
+    <ol class="servers" aria-hidden="true">
+      {[1, 2, 3, 4].map((n) => <li>Server {n}<span data-state>via Redis</span></li>)}
+    </ol>
+    <canvas data-strip role="img" aria-label="Requests on four servers over the last twelve seconds"></canvas>
+  </div>
+  <ul class="legend">
+    <li><i></i>Allowed by Redis</li>
+    <li><i class="memory"></i>Allowed from memory</li>
+    <li><i class="denied"></i>Denied</li>
+  </ul>
+  <p class="status">
+    <strong data-count>8 a second allowed</strong>
+    <span data-status aria-live="polite">Redis is up. All four servers count against one shared limit.</span>
+  </p>
+</div>
+
+<script>
+  import { FailoverSim, type Decision } from '../../lib/sim/failover';
+
+  const SPAN_MS = 12_000;
+
+  function describe(sim: FailoverSim): string {
+    const { states, redisUp } = sim;
+    const open = states.filter((s) => s === 'open').length;
+    if (!redisUp && open < states.length) {
+      return 'Redis is down. Each failed call is answered from memory, and five failures in a row open the breaker.';
+    }
+    if (!redisUp) return 'The breakers are open. Each server enforces a quarter of the limit from memory and leaves Redis alone.';
+    if (states.every((s) => s === 'closed')) return 'Redis is up. All four servers count against one shared limit.';
+    return 'Redis is back. After five seconds each breaker tries one request, and two good answers close it.';
+  }
+
+  function start(root: HTMLElement): void {
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-strip]')!;
+    const toggle = root.querySelector<HTMLButtonElement>('[data-toggle]')!;
+    const pause = root.querySelector<HTMLButtonElement>('[data-pause]')!;
+    const labels = [...root.querySelectorAll<HTMLElement>('[data-state]')];
+    const count = root.querySelector<HTMLElement>('[data-count]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const context = canvas.getContext('2d')!;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+    const sim = new FailoverSim();
+    let decisions: Decision[] = sim.advance(SPAN_MS);
+    let outages: { from: number; to: number }[] = [];
+    let paused = false;
+    let visible = false;
+    let frame = 0;
+    let last = 0;
+    let colours: Record<'redis' | 'memory' | 'denied' | 'line' | 'shade', string>;
+
+    function readColours(): void {
+      const style = getComputedStyle(document.documentElement);
+      const get = (name: string) => style.getPropertyValue(name).trim();
+      colours = {
+        redis: get('--mark-redis'),
+        memory: get('--mark-memory'),
+        denied: get('--mark-denied'),
+        line: get('--border-subtle'),
+        shade: get('--bg-muted'),
+      };
+    }
+
+    function draw(): void {
+      const scale = devicePixelRatio || 1;
+      const { clientWidth: width, clientHeight: height } = canvas;
+      if (canvas.width !== Math.round(width * scale) || canvas.height !== Math.round(height * scale)) {
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+      }
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.clearRect(0, 0, width, height);
+      const from = sim.now - SPAN_MS;
+      const x = (at: number) => ((at - from) / SPAN_MS) * width;
+
+      context.fillStyle = colours.shade;
+      for (const outage of outages) {
+        const left = Math.max(0, x(outage.from));
+        context.fillRect(left, 0, x(Math.min(outage.to, sim.now)) - left, height);
+      }
+
+      const lane = height / sim.config.servers;
+      context.fillStyle = colours.line;
+      for (let i = 1; i <= sim.config.servers; i += 1) context.fillRect(0, i * lane - 1, width, 1);
+
+      const markWidth = width < 420 ? 3 : 4;
+      const tall = lane * 0.6;
+      for (const d of decisions) {
+        const size = d.allowed ? tall : tall * 0.42;
+        const base = (d.server + 1) * lane - lane * 0.2;
+        context.fillStyle = d.allowed ? colours[d.source] : colours.denied;
+        context.beginPath();
+        context.roundRect(x(d.at) - markWidth, base - size, markWidth, size, 1.5);
+        context.fill();
+      }
+    }
+
+    function report(): void {
+      sim.states.forEach((state, i) => {
+        const text = { closed: 'via Redis', open: 'from memory', 'half-open': 'trying Redis' }[state];
+        if (labels[i].textContent !== text) labels[i].textContent = text;
+      });
+      const second = Math.floor(sim.now / 1000) * 1000;
+      const allowed = decisions.filter((d) => d.allowed && d.at >= second - 1000 && d.at < second).length;
+      count.textContent = `${allowed} a second allowed`;
+      const text = describe(sim);
+      if (status.textContent !== text) status.textContent = text;
+    }
+
+    function advance(ms: number): void {
+      decisions = [...decisions, ...sim.advance(ms)].filter((d) => d.at > sim.now - SPAN_MS);
+      outages = outages.filter((o) => o.to > sim.now - SPAN_MS);
+      report();
+      draw();
+    }
+
+    function tick(time: number): void {
+      frame = requestAnimationFrame(tick);
+      const elapsed = time - last;
+      // With reduced motion the picture changes once a second instead of scrolling.
+      if (calm.matches && elapsed < 1000) return;
+      last = time;
+      advance(Math.min(elapsed, calm.matches ? 1000 : 100));
+    }
+
+    function schedule(): void {
+      cancelAnimationFrame(frame);
+      if (paused || !visible) return;
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+
+    toggle.addEventListener('click', () => {
+      sim.redisUp = !sim.redisUp;
+      toggle.textContent = sim.redisUp ? 'Take Redis down' : 'Bring Redis back';
+      if (sim.redisUp) outages.at(-1)!.to = sim.now;
+      else outages.push({ from: sim.now, to: Infinity });
+      if (paused) pause.click();
+      report();
+    });
+    pause.addEventListener('click', () => {
+      paused = !paused;
+      pause.textContent = paused ? 'Continue' : 'Pause';
+      schedule();
+    });
+
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      schedule();
+    }).observe(root);
+    new ResizeObserver(draw).observe(canvas);
+    new MutationObserver(() => {
+      readColours();
+      draw();
+    }).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+
+    readColours();
+    report();
+    draw();
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-failover]').forEach(start);
+</script>
+
+<style>
+  .failover {
+    display: grid;
+    gap: 1.1rem;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+  }
+
+  .controls .btn {
+    min-width: 6rem;
+  }
+
+  .chart {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1rem;
+    height: clamp(13rem, 30vw, 17rem);
+  }
+
+  .servers {
+    display: grid;
+    grid-template-rows: repeat(4, 1fr);
+    list-style: none;
+    padding: 0;
+  }
+
+  .servers li {
+    margin: 0;
+    width: 6.6rem;
+    align-content: center;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .servers span {
+    display: block;
+    font-weight: 400;
+    font-size: 0.95rem;
+    color: var(--text-muted);
+  }
+
+  canvas {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .status {
+    min-height: 4.8rem;
+    max-width: 44rem;
+    color: var(--text-secondary);
+  }
+
+  .status strong {
+    display: block;
+    font-size: 1.35rem;
+    font-stretch: 90%;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 30rem) {
+    .chart {
+      gap: 0.5rem;
+    }
+
+    .servers li {
+      width: 5.8rem;
+      font-size: 0.95rem;
+    }
+  }
+</style>

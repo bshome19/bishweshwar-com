@@ -1,97 +1,33 @@
 ---
-title: "Resilient Multi-Tier Failover & Graceful Degradation"
-description: "Patterns for zero-downtime distributed systems: circuit breaker-driven fallbacks from Redis clusters to localized sharded memory engines."
+title: "Failing over from Redis to memory"
+description: "Four servers, one shared limit, and a switch that takes Redis away."
 category: "distributed-systems"
-status: "active"
-technologies: ["Distributed Systems", "Fault Tolerance", "Circuit Breaker", "Redis", "Go"]
+technologies: ["Circuit breakers", "Redis", "Go"]
 github: "https://github.com/bshome19/rateshield"
-featured: true
-order: 3
+simulator: failover
+order: 1
 ---
 
-## 1. Overview
+## Things to try
 
-In distributed architectures, transient network partitions, datacenter failovers, and cold cache restarts are inevitable. A robust system must degrade gracefully when upstream dependencies falter, ensuring core services stay responsive.
+**Take Redis down and watch the labels.** For a second or two the servers keep trying Redis. Each failed attempt is answered from memory. After five failures in a row, a server's breaker opens and the label changes to "from memory".
 
-This laboratory document analyzes multi-tier fallback architectures, circuit breaker state machines, and partition tolerance strategies implemented in production Go microservices.
+**Look at the total.** It stays at 8 a second. During the outage each server allows a quarter of the limit, which is 2 a second.
 
----
+**Bring Redis back.** Nothing happens at first. Each breaker waits until five seconds have passed since it opened, then lets one request through as a probe. After two good answers it closes.
 
-## 2. The Problem: The Fragility of Centralized Stores
+**Do it quickly.** Turn Redis off and on again within a second. No server reaches five failures, so no breaker opens. A short hiccup should not change how the system works.
 
-When microservices rely strictly on a centralized data store (like Redis or DynamoDB):
-- A network partition spikes latency from 2ms to timeouts (e.g. 500ms).
-- Goroutines and connection pools become exhausted waiting for dead sockets.
-- The failure cascades upstream, taking down load balancers and ingress gateways.
+## Why the breaker is needed
 
----
+Without one, limits would still hold, because each failed request falls back to memory. But every request would first wait for Redis to time out. With a timeout of 200 ms, that is 200 ms on every call for as long as the outage lasts.
 
-## 3. The Architecture: Multi-Tier Hierarchy
+With a breaker, five requests on each server wait, and after that one every five seconds.
 
-To guarantee continuous availability:
+## What the model leaves out
 
-1. **Tier 1 (Global Shared)**: Redis Cluster with atomic Lua scripts. Synchronizes global quotas across all nodes.
-2. **Tier 2 (Localized Partition Guard)**: In-process 64-shard memory engine. Enforces localized quotas if Tier 1 becomes unreachable.
-3. **Circuit Breaker Sentinel**: Monitors Tier 1 failure rate. When error percentage exceeds threshold, trips state to `Open`, bypassing Tier 1 immediately without timeout penalties.
+- In the model a failed call to Redis takes no time. In practice it takes as long as your timeout.
+- Requests are spread perfectly over the servers. A real load balancer is less even, so some servers run out of their share while others have room.
+- Everything uses a fixed window of one second. The real library supports four algorithms.
 
-```
-       Incoming Request
-              │
-              ▼
-   ┌──────────────────────┐
-   │   Circuit Breaker    │
-   └──────────┬───────────┘
-              │
-      ┌───────┴───────┐
-      │ Closed        │ Open / Timeout
-      ▼               ▼
-┌───────────┐   ┌──────────────────────────┐
-│  Redis    │   │ Local 64-Shard Memory    │
-│  Cluster  │   │ (Degraded Local Quota)   │
-└───────────┘   └──────────────────────────┘
-```
-
----
-
-## 4. Implementation: Circuit Breaker State Transition
-
-```go
-type State int
-
-const (
-    StateClosed State = iota // Normal: route to Redis
-    StateHalfOpen            // Probing: route small canary sample
-    StateOpen                // Tripped: route directly to local memory
-)
-
-type CircuitBreaker struct {
-    mu           sync.Mutex
-    state        State
-    failures     int
-    threshold    int
-    cooldown     time.Duration
-    lastFailure  time.Time
-}
-
-func (cb *CircuitBreaker) Allow() bool {
-    cb.mu.Lock()
-    defer cb.mu.Unlock()
-
-    now := time.Now()
-    if cb.state == StateOpen {
-        if now.Sub(cb.lastFailure) > cb.cooldown {
-            cb.state = StateHalfOpen
-            return true // Allow canary probe
-        }
-        return false // Stay tripped, route to fallback
-    }
-    return true
-}
-```
-
----
-
-## 5. Results & Operational Impact
-
-- **Latency during partition**: Without fallback, request latency spikes to the full socket timeout (500ms). With circuit breaker fallback, latency remains under 50ns, served directly from local memory shards.
-- **Cascading failure prevention**: Prevents upstream gateway thread pool exhaustion, preserving availability for unaffected endpoints.
+The simulator uses the same thresholds as [RateShield](/projects/rateshield/): five failures, five seconds and two successes. The reasoning behind them is in [Keeping rate limits when Redis goes down](/blog/multi-tier-failover-distributed-rate-limiting/).

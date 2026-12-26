@@ -1,36 +1,28 @@
 ---
 id: foundations-computer-architecture
-title: "What's Actually Happening Inside Your Computer"
+title: "What happens inside your computer"
+description: "CPU caches, memory, disks and threads, and why the order in which you read data can matter more than the algorithm."
 track: foundations
-module: hardware-fundamentals
 level: beginner
-duration: 22
 prerequisites: [foundations-latency-throughput]
 concepts: [cpu, memory-hierarchy, cache, processes, threads, i-o, context-switching]
-tags: [beginner, foundations, hardware, cpu, memory]
-interactive:
-  type: memory-hierarchy
-  enabled: true
+tags: [foundations, hardware, cpu, memory]
 order: 3
 ---
 
-# What's Actually Happening Inside Your Computer
-
 When you write `const result = db.query("SELECT * FROM users WHERE id = 1")`, what actually happens?
 
-Not the conceptual version — the *actual* version. Electrons move. Memory cells change state. A physical laser reads pits in a spinning disk. Bytes travel over copper wire. There's a real physical chain of events that produces the number you see on your screen.
+Not the conceptual version — the *actual* version. Electrons move. Memory cells change state. A flash chip is read, or a magnetic head moves over a spinning disk. Bytes travel over copper and glass. There's a real physical chain of events that produces the number you see on your screen.
 
 Most of us don't need to care about most of this, most of the time. But when your system is slow, or consuming too much memory, or behaving strangely under load — understanding what's physically happening is the only reliable way to reason about it.
 
 This lesson builds that physical intuition, from CPU to memory to disk to network.
 
----
-
 ## The CPU: A Very Fast, Very Patient Machine
 
 A modern CPU executes roughly 3 billion operations per second. Each "operation" is something extremely simple: add two numbers, compare two values, load a byte from memory, jump to a different instruction.
 
-But here's the thing most people don't realize: **the CPU is almost never doing useful work**. Most of the time, it's waiting.
+But in most programs, **the CPU spends much of its time waiting**.
 
 Waiting for data from RAM. Waiting for data from disk. Waiting for a response from a network socket. The CPU is blindingly fast — but it can only go as fast as the data arrives.
 
@@ -52,8 +44,6 @@ Registers are tiny, ultra-fast storage locations *inside the CPU itself* — the
 
 The LOAD instruction is where the trouble starts.
 
----
-
 ## The Memory Hierarchy: A Pyramid of Speed and Size
 
 This is one of the most important mental models in all of computing. Read this section twice.
@@ -61,9 +51,9 @@ This is one of the most important mental models in all of computing. Read this s
 The CPU can't hold much data itself (just those few dozen registers). So data lives in a hierarchy of storage systems, each faster and smaller than the one below it:
 
 ```
-Fastest  ┌──────────────────────────────┐ ← CPU Registers (64 bytes, ~0.3ns)
-         ├──────────────────────────────┤ ← L1 Cache (256KB, ~1ns)
-         ├──────────────────────────────┤ ← L2 Cache (4MB, ~5ns)
+Fastest  ┌──────────────────────────────┐ ← CPU Registers (a few hundred bytes, ~0.3ns)
+         ├──────────────────────────────┤ ← L1 Cache (32-64KB per core, ~1ns)
+         ├──────────────────────────────┤ ← L2 Cache (0.5-2MB per core, ~5ns)
          ├──────────────────────────────┤ ← L3 Cache (16-32MB, ~20ns)
          ├──────────────────────────────┤ ← RAM / Main Memory (16-256GB, ~100ns)
          ├──────────────────────────────┤ ← SSD (1-4TB, ~0.1ms = 100,000ns)
@@ -72,7 +62,7 @@ Slowest  └──────────────────────�
 
 These aren't arbitrary engineering choices. They reflect a genuine physical trade-off: **faster storage requires more transistors per bit stored, which means more cost, more heat, more power consumption, and smaller capacity**.
 
-L1 cache is as fast as the CPU because it's literally built into the same silicon die. RAM is slower because it uses different technology (DRAM vs SRAM) that's cheaper and denser but requires periodic refreshing. Disk is slowest because mechanical spinning or even NAND flash cells can't be read as fast as volatile RAM.
+L1 cache is fast because it is small and sits right next to the core. RAM is slower because it uses different technology (DRAM vs SRAM) that's cheaper and denser but requires periodic refreshing. Disk is slowest because mechanical spinning or even NAND flash cells can't be read as fast as volatile RAM.
 
 ### The Key Implication: Cache Misses Kill Performance
 
@@ -90,8 +80,6 @@ This is why **arrays often outperform linked lists in practice**, even for opera
 
 > **This has profound implications for databases**: Database indexes stored as B-Trees (a sorted, branching tree structure) are specifically designed to be cache-friendly. The structure fits in a small number of large "pages" that can be loaded into cache. Understanding this makes the B-Tree design decision obvious, not arbitrary.
 
----
-
 ## Processes and Threads: Sharing a CPU
 
 Your computer runs many programs simultaneously — your browser, your editor, your Spotify, your terminal. But it has far fewer CPU cores (maybe 8-16) than running programs (maybe 200+).
@@ -103,9 +91,9 @@ This switching is called a **context switch**, and it has a cost.
 When the OS switches from one process to another, it has to:
 1. Save the current state of the running process (all its registers, program counter, etc.)
 2. Load the saved state of the next process
-3. Flush and reload portions of the CPU cache (the new process uses different memory)
+3. Switch to the memory map of the new process, whose data is probably not in the CPU cache
 
-A context switch takes roughly 1-10 microseconds. That sounds tiny, but if you're doing thousands per second, it adds up. And the cache flush is the expensive part — after a context switch, your program has a "cold cache" and will encounter cache misses until it warms up again.
+A context switch takes roughly 1-10 microseconds. That sounds tiny, but if you're doing thousands per second, it adds up. The larger cost comes afterwards. Other programs have pushed your data out of the cache, so your program runs with a "cold cache" until it warms up again.
 
 ### Processes vs Threads
 
@@ -134,8 +122,6 @@ The solution is **synchronization**: mechanisms that ensure only one thread at a
 
 **Thread design is a central constraint in system design**: how many threads you can run, how much work each does, how much they share state, and how you coordinate them determines the performance ceiling of any multi-threaded system.
 
----
-
 ## What Happens When You Read a File
 
 Let's trace a concrete I/O operation from start to finish.
@@ -161,8 +147,6 @@ The important insight: **a "simple" file read involves kernel calls, cache check
 
 This also explains why databases put so much effort into keeping "hot" data in memory — once data is in RAM, it's 100,000x faster to access than reading it from disk again.
 
----
-
 ## The Network Stack: One More Layer of Complexity
 
 When you make a network request — to a database, an API, another service — you're adding another entire stack of complexity.
@@ -181,8 +165,6 @@ Each transition between layers has overhead. The OS network stack processes pack
 
 The numbers from the previous lesson become clearer now: a "fast" in-datacenter network round-trip of 0.5ms is fast *for a network round-trip* — it's still 500 microseconds, or 500,000 nanoseconds. That's 5,000 RAM accesses. Network I/O is inherently expensive in a way that in-memory operations are not.
 
----
-
 ## Putting It Together: The Stack Your Request Travels
 
 Let's trace a full web request to make this concrete.
@@ -193,16 +175,16 @@ User clicks a button in a browser. The app makes an API call to `GET /users/42`.
 - Browser's JavaScript engine executes your code (CPU, possibly L1/L2 cache for code)
 - HTTP request is constructed (in RAM)
 - Sent to the OS networking stack
-- OS TCP/IP stack packetizes and encrypts it
+- The browser's TLS library encrypts it, and the OS TCP/IP stack splits it into packets
 - Packets sent to NIC → out to the network
 
 **In the network:**
 - Packets travel through routers (each router decision: ~microseconds)
-- Physical transmission: ~0.5ms datacenter-to-datacenter
+- Travel time: ~0.5ms inside a datacenter, 10-150ms across the internet
 
 **On the server machine:**
 - NIC receives packets
-- OS TCP/IP stack reassembles, decrypts
+- OS TCP/IP stack reassembles the data, and a TLS library decrypts it
 - HTTP server reads the request from a socket
 - Your application code runs (CPU)
 - Database query: OS → network → database server → disk I/O → back
@@ -210,8 +192,6 @@ User clicks a button in a browser. The app makes an API call to `GET /users/42`.
 - HTTP response sent back through the whole stack in reverse
 
 All of this for one click. Usually takes 50-500ms total. When you understand the stack, you understand why.
-
----
 
 ## Why This Matters for System Design
 
@@ -229,5 +209,3 @@ Every major system design pattern exists because of some aspect of this physical
 When you see someone recommending Redis for caching, they're exploiting the RAM vs disk gap. When you see someone recommending async I/O over threading, they're avoiding context switch overhead. When you see columnar databases for analytics, they're exploiting CPU cache locality.
 
 The patterns aren't arbitrary — they're responses to physical reality.
-
-In the next lesson, we'll build on this foundation and trace what actually happens when you send a packet over a network — from your application code all the way to the electrons on the wire, and why TCP exists to make unreliable hardware behave reliably.

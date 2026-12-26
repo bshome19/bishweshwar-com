@@ -1,308 +1,173 @@
 ---
-import ThemeToggle from './ThemeToggle.astro';
+import { NAV, SITE } from '../data/site';
 
-interface Props {
-  activePath?: string;
-}
-
-const { activePath = Astro.url.pathname } = Astro.props;
-
-const navItems = [
-  { href: '/about', label: 'About' },
-  { href: '/experience', label: 'Experience' },
-  { href: '/projects', label: 'Projects' },
-  { href: '/labs', label: 'Labs' },
-  { href: '/learn', label: 'Learn' },
-  { href: '/blog', label: 'Blog' },
-  { href: '/resume', label: 'Resume' },
-  { href: '/contact', label: 'Contact' },
-];
-
-function isActive(href: string): boolean {
-  if (href === '/') return activePath === '/';
-  return activePath.startsWith(href);
-}
+const path = Astro.url.pathname;
 ---
 
 <header class="site-header">
-  <div class="container header-inner">
-    <a href="/" class="site-brand" aria-label="Bishweshwar Shome Home">
-      <span class="brand-prompt">&gt;</span>
-      <span class="brand-name">bishweshwar</span><span class="brand-domain">.com</span>
-    </a>
-
-    <!-- Desktop Navigation -->
-    <nav class="desktop-nav" aria-label="Main Navigation">
-      <ul class="nav-list">
+  <div class="container bar">
+    <a href="/" class="wordmark" aria-current={path === '/' ? 'page' : undefined}>{SITE.name}</a>
+    <button type="button" class="menu-button" id="menu-button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" aria-label="Main">
+      <ul>
         {
-          navItems.map((item) => (
+          NAV.map(({ href, label }) => (
             <li>
-              <a
-                href={item.href}
-                class:list={['nav-link', { active: isActive(item.href) }]}
-                aria-current={isActive(item.href) ? 'page' : undefined}
-              >
-                {item.label}
+              <a href={href} aria-current={path === href ? 'page' : path.startsWith(href) ? 'true' : undefined}>
+                {label}
               </a>
             </li>
           ))
         }
       </ul>
-    </nav>
-
-    <div class="header-actions">
-      <ThemeToggle />
-
-      <!-- Mobile Menu Button -->
-      <button
-        id="mobile-menu-toggle"
-        class="mobile-menu-btn"
-        aria-label="Toggle navigation menu"
-        aria-expanded="false"
-        aria-controls="mobile-nav"
-      >
-        <svg
-          class="menu-icon-open"
-          xmlns="http://www.w3.org/2000/svg"
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <line x1="3" y1="12" x2="21" y2="12"></line>
-          <line x1="3" y1="6" x2="21" y2="6"></line>
-          <line x1="3" y1="18" x2="21" y2="18"></line>
-        </svg>
-        <svg
-          class="menu-icon-close"
-          xmlns="http://www.w3.org/2000/svg"
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          style="display: none;"
-        >
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
+      <button type="button" class="theme-button" id="theme-button">
+        <span class="to-dark">Dark theme</span>
+        <span class="to-light">Light theme</span>
       </button>
-    </div>
-  </div>
-
-  <!-- Mobile Navigation Drawer -->
-  <div id="mobile-nav" class="mobile-nav" aria-hidden="true">
-    <div class="container">
-      <ul class="mobile-nav-list">
-        {
-          navItems.map((item) => (
-            <li>
-              <a
-                href={item.href}
-                class:list={['mobile-nav-link', { active: isActive(item.href) }]}
-                aria-current={isActive(item.href) ? 'page' : undefined}
-              >
-                {item.label}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-    </div>
+    </nav>
   </div>
 </header>
 
-<style>
-  .site-header {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    background: var(--bg-header);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-bottom: 1px solid var(--header-border);
-    box-shadow: var(--header-shadow);
-    transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
-  }
-
-  :global([data-theme="light"]) .site-header {
-    background: rgba(255, 255, 255, 0.94) !important;
-    border-bottom: 1px solid rgba(226, 232, 240, 0.9) !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 4px 6px -1px rgba(0, 0, 0, 0.02) !important;
-  }
-
-  :global([data-theme="dark"]) .site-header {
-    background: rgba(10, 12, 16, 0.88) !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25) !important;
-  }
-
-  .header-inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 4.25rem;
-  }
-
-  .site-brand {
-    display: inline-flex;
-    align-items: center;
-    font-family: var(--font-mono);
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: var(--text-primary);
-    text-decoration: none !important;
-    letter-spacing: -0.02em;
-    transition: opacity var(--transition-fast);
-  }
-
-  .brand-prompt {
-    color: var(--accent-primary);
-    margin-right: 0.35rem;
-    font-weight: 800;
-    text-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
-  }
-
-  .brand-name {
-    color: var(--text-primary);
-    font-weight: 700;
-  }
-
-  .brand-domain {
-    color: var(--text-muted);
-    font-weight: 500;
-  }
-
-  .site-brand:hover {
-    opacity: 0.85;
-  }
-
-  /* Desktop Nav */
-  .desktop-nav {
-    display: none;
-  }
-
-  @media (min-width: 820px) {
-    .desktop-nav {
-      display: block;
-    }
-  }
-
-  .nav-list {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    list-style: none;
-  }
-
-  .nav-link {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.45rem 0.85rem;
-    font-size: 0.9rem;
-    font-weight: 500;
-    color: var(--header-nav-text);
-    border-radius: var(--radius-sm);
-    text-decoration: none !important;
-    border: 1px solid transparent;
-    transition: all var(--transition-fast);
-  }
-
-  .nav-link:hover {
-    color: var(--header-nav-hover);
-    background: var(--bg-surface-hover);
-  }
-
-  .nav-link.active {
-    color: var(--header-nav-active);
-    background: var(--header-nav-active-bg);
-    border-color: var(--header-nav-active-border);
-    font-weight: 600;
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  /* Mobile menu button */
-  .mobile-menu-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border-radius: var(--radius-md);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    color: var(--text-secondary);
-    cursor: pointer;
-  }
-
-  @media (min-width: 820px) {
-    .mobile-menu-btn {
-      display: none;
-    }
-  }
-
-  /* Mobile Nav Drawer */
-  .mobile-nav {
-    display: none;
-    background: var(--bg-surface);
-    border-bottom: 1px solid var(--border-subtle);
-    padding: 1rem 0;
-  }
-
-  .mobile-nav.open {
-    display: block;
-  }
-
-  .mobile-nav-list {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-
-  .mobile-nav-link {
-    display: block;
-    padding: 0.6rem 0.75rem;
-    font-size: 1rem;
-    color: var(--text-secondary);
-    border-radius: var(--radius-md);
-    text-decoration: none !important;
-  }
-
-  .mobile-nav-link:hover,
-  .mobile-nav-link.active {
-    color: var(--accent-primary);
-    background: var(--bg-surface-hover);
-  }
-</style>
-
 <script>
-  const toggleBtn = document.getElementById('mobile-menu-toggle');
-  const mobileNav = document.getElementById('mobile-nav');
-  const openIcon = toggleBtn?.querySelector('.menu-icon-open') as HTMLElement | null;
-  const closeIcon = toggleBtn?.querySelector('.menu-icon-close') as HTMLElement | null;
+  const menuButton = document.getElementById('menu-button')!;
+  const nav = document.getElementById('site-nav')!;
 
-  toggleBtn?.addEventListener('click', () => {
-    const isOpen = mobileNav?.classList.toggle('open');
-    toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    mobileNav?.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+  // The menu starts open in the HTML, so the links still work if this script never runs.
+  nav.classList.add('collapsible');
 
-    if (openIcon && closeIcon) {
-      openIcon.style.display = isOpen ? 'none' : 'block';
-      closeIcon.style.display = isOpen ? 'block' : 'none';
+  function setMenu(open: boolean): void {
+    menuButton.setAttribute('aria-expanded', String(open));
+    nav.classList.toggle('open', open);
+  }
+
+  menuButton.addEventListener('click', () => setMenu(menuButton.getAttribute('aria-expanded') !== 'true'));
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || menuButton.getAttribute('aria-expanded') !== 'true') return;
+    setMenu(false);
+    menuButton.focus();
+  });
+
+  document.getElementById('theme-button')!.addEventListener('click', () => {
+    const root = document.documentElement;
+    const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = theme;
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {
+      // Storage can be blocked. The choice then lasts for this page only.
     }
   });
 </script>
+
+<style>
+  .site-header {
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-header);
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 1.5rem;
+    min-height: 4rem;
+  }
+
+  .wordmark {
+    font-size: 1.2rem;
+    font-weight: 700;
+    font-stretch: 88%;
+    color: var(--text-primary);
+    text-decoration: none;
+    padding-block: 0.5rem;
+  }
+
+  nav,
+  ul {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    list-style: none;
+  }
+
+  li a,
+  .theme-button {
+    display: block;
+    padding: 0.55rem 0.7rem;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+
+  li a:hover {
+    color: var(--accent-primary);
+  }
+
+  li a[aria-current] {
+    color: var(--text-primary);
+    font-weight: 650;
+    /* The running stitch that marks requests in the failover demo. */
+    background: repeating-linear-gradient(90deg, var(--accent-primary) 0 8px, transparent 8px 12px) 0.7rem calc(100% - 0.35rem) /
+      calc(100% - 1.4rem) 2px no-repeat;
+  }
+
+  .menu-button,
+  .theme-button {
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-md);
+    background: none;
+    cursor: pointer;
+  }
+
+  .theme-button {
+    margin-left: 0.6rem;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.92rem;
+  }
+
+  .menu-button {
+    display: none;
+    min-height: 2.75rem;
+    padding: 0.3rem 1rem;
+  }
+
+  :global([data-theme='light']) .to-light,
+  :global([data-theme='dark']) .to-dark {
+    display: none;
+  }
+
+  @media (max-width: 56rem) {
+    .menu-button {
+      display: block;
+    }
+
+    nav {
+      width: 100%;
+      padding-bottom: 1rem;
+    }
+
+    nav.collapsible:not(.open) {
+      display: none;
+    }
+
+    ul {
+      width: 100%;
+      display: block;
+    }
+
+    li a {
+      padding: 0.7rem 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    li a[aria-current] {
+      background-position: 0 calc(100% - 0.4rem);
+      background-size: 4rem 2px;
+    }
+
+    .theme-button {
+      margin: 1rem 0 0;
+      min-height: 2.75rem;
+    }
+  }
+</style>
