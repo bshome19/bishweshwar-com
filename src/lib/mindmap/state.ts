@@ -1,8 +1,5 @@
 /** The map's data and saved progress. No DOM here, so it can be unit tested. */
-import {
-  INTERVIEW_MAP_STORAGE_KEY,
-  INTERVIEW_MIND_MAP_PILLARS,
-} from '../../data/interviewMindMap';
+import { INTERVIEW_MAP_STORAGE_KEY, INTERVIEW_MIND_MAP_PILLARS } from '../../data/interviewMindMap';
 import type { EnrichedConcept, PillarState } from './layout';
 
 export function createPillars(): PillarState[] {
@@ -52,10 +49,7 @@ export function saveMastered(mastered: ReadonlySet<string>): void {
   }
 }
 
-export function matchConcepts(
-  concepts: Iterable<EnrichedConcept>,
-  query: string
-): EnrichedConcept[] {
+export function matchConcepts(concepts: Iterable<EnrichedConcept>, query: string): EnrichedConcept[] {
   const term = query.trim().toLowerCase();
   if (!term) return [];
   return [...concepts].filter((c) =>

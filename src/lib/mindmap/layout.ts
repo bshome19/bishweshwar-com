@@ -1,8 +1,4 @@
-import type {
-  MindMapConcept,
-  MindMapPillar,
-  MindMapPillarId,
-} from '../../data/interviewMindMap';
+import type { MindMapConcept, MindMapPillar, MindMapPillarId } from '../../data/interviewMindMap';
 
 export interface EnrichedConcept extends MindMapConcept {
   pillarId: MindMapPillarId;
@@ -81,17 +77,13 @@ export function computeMindMapLayout(
     const heights = sidePillars.map((p) =>
       p.expanded ? Math.max(COLLAPSED_BLOCK_H, p.nodes.length * LEAF_ROW_H) : COLLAPSED_BLOCK_H
     );
-    const totalH =
-      heights.reduce((sum, h) => sum + h, 0) + PILLAR_GAP * (sidePillars.length - 1);
+    const totalH = heights.reduce((sum, h) => sum + h, 0) + PILLAR_GAP * (sidePillars.length - 1);
     let cursorY = -totalH / 2;
 
     sidePillars.forEach((p, idx) => {
       const blockH = heights[idx]!;
       const py = cursorY + blockH / 2;
-      const px =
-        direction === 'right'
-          ? HUB_W / 2 + HUB_TO_PILLAR_X
-          : -(HUB_W / 2 + HUB_TO_PILLAR_X + PILLAR_W);
+      const px = direction === 'right' ? HUB_W / 2 + HUB_TO_PILLAR_X : -(HUB_W / 2 + HUB_TO_PILLAR_X + PILLAR_W);
 
       layoutNodes.push({
         id: `pillar-${p.id}`,

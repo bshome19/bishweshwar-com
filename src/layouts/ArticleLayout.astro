@@ -48,13 +48,27 @@ const schema = [
     <header class="page-header">
       <h1>{title}</h1>
       <p class="lead">{description}</p>
-      <div class="meta"><slot name="meta" /></div>
+      <div class="meta">
+        <slot name="meta" />
+      </div>
     </header>
     <div class:list={['columns-layout', { 'with-contents': contents.length > 2 }]}>
-      {
-        contents.length > 2 && (
-          <nav class="contents" aria-labelledby="contents-title">
-            <p id="contents-title">On this page</p>
+      {contents.length > 2 && (
+        <nav class="contents" aria-labelledby="contents-title">
+          <p id="contents-title">On this page</p>
+          <ul>
+            {contents.map(({ slug, text }) => (
+              <li>
+                <a href={`#${slug}`}>{text}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      <div class="body">
+        {contents.length > 2 && (
+          <details class="contents-small">
+            <summary>On this page</summary>
             <ul>
               {contents.map(({ slug, text }) => (
                 <li>
@@ -62,26 +76,12 @@ const schema = [
                 </li>
               ))}
             </ul>
-          </nav>
-        )
-      }
-      <div class="body">
-        {
-          contents.length > 2 && (
-            <details class="contents-small">
-              <summary>On this page</summary>
-              <ul>
-                {contents.map(({ slug, text }) => (
-                  <li>
-                    <a href={`#${slug}`}>{text}</a>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )
-        }
+          </details>
+        )}
         <slot name="before" />
-        <article class="prose"><slot /></article>
+        <article class="prose">
+          <slot />
+        </article>
         <slot name="after" />
       </div>
     </div>

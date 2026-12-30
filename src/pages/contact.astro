@@ -5,16 +5,25 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 const mail = (subject: string) => `mailto:${SITE.email}?subject=${encodeURIComponent(subject)}`;
 ---
 
-<BaseLayout title="Contact" description="How to reach Bishweshwar Shome about engineering roles, RateShield or anything on this site.">
+<BaseLayout
+  title="Contact"
+  description="How to reach Bishweshwar Shome about engineering roles, RateShield or anything on this site."
+>
   <div class="container page">
     <header class="page-header">
       <h1>Contact</h1>
-      <p class="lead">Email is the best way to reach me. I am in {SITE.location}, five and a half hours ahead of UTC.</p>
+      <p class="lead">
+        Email is the best way to reach me. I am in {SITE.location}, five and a half hours ahead of UTC.
+      </p>
     </header>
 
-    <p class="address"><a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>
+    <p class="address">
+      <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
+    </p>
     <p class="actions">
-      <button type="button" class="btn" id="copy" data-email={SITE.email}>Copy address</button>
+      <button type="button" class="btn" id="copy" data-email={SITE.email}>
+        Copy address
+      </button>
       <span role="status" id="copied"></span>
     </p>
 
@@ -22,18 +31,33 @@ const mail = (subject: string) => `mailto:${SITE.email}?subject=${encodeURICompo
       <h2>What is it about?</h2>
       <ul class="rows">
         <li>
-          <h3 class="title"><a href={mail('Engineering role')}>A role</a></h3>
-          <p>Tell me what the team builds and where it is based. My <a class="above" href="/resume/">resume</a> is here.</p>
-        </li>
-        <li>
-          <h3 class="title"><a href={mail('RateShield')}>RateShield</a></h3>
+          <h3 class="title">
+            <a href={mail('Engineering role')}>A role</a>
+          </h3>
           <p>
-            For bugs and feature requests, please{' '}
-            <a class="above" href="https://github.com/bshome19/rateshield/issues">open an issue</a> so others can follow it.
+            Tell me what the team builds and where it is based. My{' '}
+            <a class="above" href="/resume/">
+              resume
+            </a>{' '}
+            is here.
           </p>
         </li>
         <li>
-          <h3 class="title"><a href={mail('A correction for your site')}>A mistake on this site</a></h3>
+          <h3 class="title">
+            <a href={mail('RateShield')}>RateShield</a>
+          </h3>
+          <p>
+            For bugs and feature requests, please{' '}
+            <a class="above" href="https://github.com/bshome19/rateshield/issues">
+              open an issue
+            </a>{' '}
+            so others can follow it.
+          </p>
+        </li>
+        <li>
+          <h3 class="title">
+            <a href={mail('A correction for your site')}>A mistake on this site</a>
+          </h3>
           <p>Send me the page and what is wrong with it, and I will fix it.</p>
         </li>
       </ul>

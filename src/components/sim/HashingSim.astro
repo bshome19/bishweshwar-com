@@ -37,7 +37,7 @@ const { level } = Astro.props as { level?: 2 | 3 };
     const largest = Math.max(...held);
     drawBars(
       sim.part('shares'),
-      nodes.map((label, i) => ({ label, share: held[i]! / largest, text: `${integer(held[i]!)} keys` })),
+      nodes.map((label, i) => ({ label, share: held[i]! / largest, text: `${integer(held[i]!)} keys` }))
     );
 
     const more = servers(count + 1);
@@ -52,7 +52,7 @@ const { level } = Astro.props as { level?: 2 | 3 };
     sim.out(
       'note',
       `The busiest server holds ${skew.toFixed(2)} times its fair share. ` +
-        (points < 20 ? 'More points per server even this out.' : 'With this many points the load is fairly even.'),
+        (points < 20 ? 'More points per server even this out.' : 'With this many points the load is fairly even.')
     );
   });
 </script>

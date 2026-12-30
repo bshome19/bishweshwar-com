@@ -49,11 +49,7 @@ function pillarButton(button: HTMLButtonElement, pillar: PillarState, state: Nod
     createEl('span', 'mm-node-pillar-title', pillar.title),
     createEl('span', 'mm-node-pillar-meta', `${known} of ${pillar.nodes.length} known`)
   );
-  const chip = createEl(
-    'span',
-    'mm-node-toggle-chip',
-    pillar.expanded ? '−' : `+${pillar.nodes.length}`
-  );
+  const chip = createEl('span', 'mm-node-toggle-chip', pillar.expanded ? '−' : `+${pillar.nodes.length}`);
   button.append(info, chip);
 }
 

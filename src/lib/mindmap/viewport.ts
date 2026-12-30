@@ -98,7 +98,12 @@ export function createMapViewport({ viewport, world, zoomLabel, onShow }: Option
     const next = viewport.getBoundingClientRect();
     if (next.width === 0 || next.height === 0) return;
     if (size.width === 0 || size.height === 0) onShow();
-    else set({ ...view, panX: view.panX + (next.width - size.width) / 2, panY: view.panY + (next.height - size.height) / 2 });
+    else
+      set({
+        ...view,
+        panX: view.panX + (next.width - size.width) / 2,
+        panY: view.panY + (next.height - size.height) / 2,
+      });
     size = next;
   }).observe(viewport);
 

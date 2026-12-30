@@ -22,9 +22,18 @@ const { level } = Astro.props as { level?: 2 | 3 };
     />
   </Fragment>
   <dl class="figures">
-    <div><dt>Calls the server gets</dt><dd data-out="attempts"></dd></div>
-    <div><dt>Clients that succeed</dt><dd data-out="ok"></dd></div>
-    <div><dt>Biggest retry spike</dt><dd data-out="peak"></dd></div>
+    <div>
+      <dt>Calls the server gets</dt>
+      <dd data-out="attempts"></dd>
+    </div>
+    <div>
+      <dt>Clients that succeed</dt>
+      <dd data-out="ok"></dd>
+    </div>
+    <div>
+      <dt>Biggest retry spike</dt>
+      <dd data-out="peak"></dd>
+    </div>
   </dl>
   <figure>
     <div class="columns" data-out="chart" aria-hidden="true"></div>
@@ -59,7 +68,7 @@ const { level } = Astro.props as { level?: 2 | 3 };
         fill.style.height = `${(count / clients) * 100}%`;
         column.append(fill);
         return column;
-      }),
+      })
     );
     const times = (attempts / clients).toFixed(1);
     const advice = {

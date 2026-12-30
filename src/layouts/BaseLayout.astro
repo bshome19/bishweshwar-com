@@ -16,7 +16,15 @@ interface Props {
   noindex?: boolean;
 }
 
-const { title, description = SITE.description, type = 'website', published, updated, schema = [], noindex } = Astro.props;
+const {
+  title,
+  description = SITE.description,
+  type = 'website',
+  published,
+  updated,
+  schema = [],
+  noindex,
+} = Astro.props;
 const fullTitle = title ? `${title} | ${SITE.name}` : SITE.title;
 const canonical = new URL(Astro.url.pathname, SITE.url).href;
 const image = `${SITE.url}/og-image.png`;
@@ -81,7 +89,9 @@ const siteSchema = [
     <script is:inline type="application/ld+json" set:html={jsonForScript([...siteSchema, ...schema])} />
   </head>
   <body>
-    <a href="#main" class="skip-link">Skip to content</a>
+    <a href="#main" class="skip-link">
+      Skip to content
+    </a>
     <Header />
     <main id="main" tabindex="-1">
       <slot />

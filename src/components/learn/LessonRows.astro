@@ -8,23 +8,21 @@ interface Props {
 ---
 
 <ul class="rows">
-  {
-    Astro.props.lessons.map((lesson) => (
-      <li>
-        <h2 class="title">
-          <a href={lessonHref(lesson)}>{lesson.data.title}</a>
-        </h2>
-        <p>{lesson.data.description}</p>
-        <p class="aside">
-          {readingMinutes(lesson.body)} min
-          {lesson.data.simulator && <span class="extra">Simulator: {SIMULATORS[lesson.data.simulator].title}</span>}
-          <span class="extra" data-read={lesson.data.id} hidden>
-            Read
-          </span>
-        </p>
-      </li>
-    ))
-  }
+  {Astro.props.lessons.map((lesson) => (
+    <li>
+      <h2 class="title">
+        <a href={lessonHref(lesson)}>{lesson.data.title}</a>
+      </h2>
+      <p>{lesson.data.description}</p>
+      <p class="aside">
+        {readingMinutes(lesson.body)} min
+        {lesson.data.simulator && <span class="extra">Simulator: {SIMULATORS[lesson.data.simulator].title}</span>}
+        <span class="extra" data-read={lesson.data.id} hidden>
+          Read
+        </span>
+      </p>
+    </li>
+  ))}
 </ul>
 
 <script>

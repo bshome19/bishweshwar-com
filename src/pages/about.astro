@@ -4,34 +4,37 @@ import { SITE } from '../data/site';
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<BaseLayout title="About" description="About Bishweshwar Shome, a backend engineer in Bengaluru who works mostly in Go and wants systems to fail gently.">
+<BaseLayout
+  title="About"
+  description="About Bishweshwar Shome, a backend engineer in Bengaluru who works mostly in Go and wants systems to fail gently."
+>
   <div class="container page">
     <header class="page-header">
       <h1>About me</h1>
       <p class="lead">
-        I am a backend engineer in {SITE.location}. I work mostly in Go, and I care most about what a system does when part of
-        it stops working.
+        I am a backend engineer in {SITE.location}. I work mostly in Go, and I care most about what a system does when
+        part of it stops working.
       </p>
     </header>
 
     <div class="prose">
       <p>
-        I have spent more than six years building APIs and control-plane services. At IBM I worked on the overlay network
-        behind IBM Cloud VPC, where I brought bare metal servers to load balancers that had only supported virtual ones. At F5
-        I built Go services for cloud infrastructure, and a workflow that writes unit tests for the untested lines in a merge
-        request. Before that I worked on asset management, drug design software and e-commerce. The full history is on the{' '}
-        <a href="/experience/">experience page</a>.
+        I have spent more than six years building APIs and control-plane services. At IBM I worked on the overlay
+        network behind IBM Cloud VPC, where I brought bare metal servers to load balancers that had only supported
+        virtual ones. At F5 I built Go services for cloud infrastructure, and a workflow that writes unit tests for the
+        untested lines in a merge request. Before that I worked on asset management, drug design software and
+        e-commerce. The full history is on the <a href="/experience/">experience page</a>.
       </p>
 
       <h2>How I like to work</h2>
       <p>
-        I start from the failure. If a database, a queue or another team's service is slow or gone, what should the user see?
-        Answering that early usually makes the rest of the design simpler.
+        I start from the failure. If a database, a queue or another team's service is slow or gone, what should the user
+        see? Answering that early usually makes the rest of the design simpler.
       </p>
       <p>
-        That question led me to write <a href="/projects/rateshield/">RateShield</a>, a rate limiter for Go. Many services
-        share their limits through Redis, and lose them when Redis goes down. RateShield keeps limiting from memory until
-        Redis is back.
+        That question led me to write <a href="/projects/rateshield/">RateShield</a>, a rate limiter for Go. Many
+        services share their limits through Redis, and lose them when Redis goes down. RateShield keeps limiting from
+        memory until Redis is back.
       </p>
       <p>
         I also try to publish numbers that hold up. When I found that an early RateShield benchmark claimed too much, I
@@ -40,18 +43,26 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       <h2>What I am learning</h2>
       <p>
-        I am learning Rust, starting with <a href="/projects/invaders/">a small terminal game</a>. I also keep returning to
-        quantum computing, which I studied during my master's degree.
+        I am learning Rust, starting with <a href="/projects/invaders/">a small terminal game</a>. I also keep returning
+        to quantum computing, which I studied during my master's degree.
       </p>
 
       <h2>Education</h2>
       <ul>
-        {EDUCATION.map(({ degree, school, period }) => <li>{degree}, {school}, {period}</li>)}
+        {EDUCATION.map(({ degree, school, period }) => (
+          <li>
+            {degree}, {school}, {period}
+          </li>
+        ))}
       </ul>
 
       <h2>Tools I use</h2>
       <ul>
-        {SKILLS.map(({ title, items }) => <li><strong>{title}:</strong> {items.join(', ')}</li>)}
+        {SKILLS.map(({ title, items }) => (
+          <li>
+            <strong>{title}:</strong> {items.join(', ')}
+          </li>
+        ))}
       </ul>
 
       <h2>Away from work</h2>
@@ -59,8 +70,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </div>
 
     <p class="actions" style="margin-top: 2.5rem">
-      <a class="btn btn-primary" href="/resume/">Read my resume</a>
-      <a class="btn" href="/contact/">Contact me</a>
+      <a class="btn btn-primary" href="/resume/">
+        Read my resume
+      </a>
+      <a class="btn" href="/contact/">
+        Contact me
+      </a>
     </p>
   </div>
 </BaseLayout>

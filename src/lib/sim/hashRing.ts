@@ -20,9 +20,7 @@ export interface RingPoint {
 
 export function buildRing(nodes: string[], virtualNodes: number): RingPoint[] {
   return nodes
-    .flatMap((node) =>
-      Array.from({ length: virtualNodes }, (_, i) => ({ position: hash32(`${node}#${i}`), node })),
-    )
+    .flatMap((node) => Array.from({ length: virtualNodes }, (_, i) => ({ position: hash32(`${node}#${i}`), node })))
     .sort((a, b) => a.position - b.position);
 }
 

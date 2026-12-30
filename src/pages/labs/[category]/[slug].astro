@@ -8,7 +8,10 @@ import ArticleLayout from '../../../layouts/ArticleLayout.astro';
 import { getLabs, labSlug } from '../../../lib/content';
 
 export async function getStaticPaths() {
-  return (await getLabs()).map((lab) => ({ params: { category: lab.data.category, slug: labSlug(lab) }, props: { lab } }));
+  return (await getLabs()).map((lab) => ({
+    params: { category: lab.data.category, slug: labSlug(lab) },
+    props: { lab },
+  }));
 }
 
 const { lab } = Astro.props;
@@ -23,8 +26,7 @@ const trail = [
 <ArticleLayout {title} {description} {trail} {headings}>
   <Fragment slot="meta">
     <p>
-      Uses {technologies.join(', ')}.
-      {github && <a href={github}>Code on GitHub</a>}
+      Uses {technologies.join(', ')}.{github && <a href={github}>Code on GitHub</a>}
     </p>
   </Fragment>
   <div slot="before">

@@ -127,12 +127,7 @@ export function initInterviewMindMap(): void {
 
   const renderMindMap = (): void => {
     const selectedId = drawer.selectedId();
-    const { layoutNodes, layoutEdges } = computeMindMapLayout(
-      pillars,
-      conceptMap,
-      activeFilter,
-      selectedId
-    );
+    const { layoutNodes, layoutEdges } = computeMindMapLayout(pillars, conceptMap, activeFilter, selectedId);
     lastLayoutNodes = layoutNodes;
     renderEdges(edgesSvgEl, layoutEdges);
     renderNodes(nodesLayerEl, layoutNodes, {

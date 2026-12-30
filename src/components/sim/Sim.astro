@@ -15,19 +15,23 @@ const hasControls = Astro.slots.has('controls');
 ---
 
 <section class="sim" id={anchor} aria-labelledby={`${anchor}-title`}>
-  <Heading id={`${anchor}-title`} class="sim-title">{title}</Heading>
-  <p class="sim-intro"><slot name="intro" /></p>
+  <Heading id={`${anchor}-title`} class="sim-title">
+    {title}
+  </Heading>
+  <p class="sim-intro">
+    <slot name="intro" />
+  </p>
   <div class:list={['sim-body', { split: hasControls }]}>
-    {
-      hasControls && (
-        <form class="sim-controls" autocomplete="off">
-          <slot name="controls" />
-          <button type="reset" class="btn">
-            Reset
-          </button>
-        </form>
-      )
-    }
-    <div class="sim-results"><slot /></div>
+    {hasControls && (
+      <form class="sim-controls" autocomplete="off">
+        <slot name="controls" />
+        <button type="reset" class="btn">
+          Reset
+        </button>
+      </form>
+    )}
+    <div class="sim-results">
+      <slot />
+    </div>
   </div>
 </section>

@@ -5,7 +5,10 @@ import { formatDate, getPosts, postHref, readingMinutes } from '../../lib/conten
 
 export async function getStaticPaths() {
   const posts = await getPosts();
-  return posts.map((post, i) => ({ params: { slug: post.id }, props: { post, older: posts[i + 1], newer: posts[i - 1] } }));
+  return posts.map((post, i) => ({
+    params: { slug: post.id },
+    props: { post, older: posts[i + 1], newer: posts[i - 1] },
+  }));
 }
 
 const { post, older, newer } = Astro.props;
@@ -24,20 +27,27 @@ const { Content, headings } = await render(post);
 >
   <Fragment slot="meta">
     <p>
-      Published {formatDate(pubDate)}{updatedDate && `, updated ${formatDate(updatedDate)}`}. {readingMinutes(post.body)} minute read.
+      Published {formatDate(pubDate)}
+      {updatedDate && `, updated ${formatDate(updatedDate)}`}. {readingMinutes(post.body)} minute read.
     </p>
-    {
-      original && (
-        <p>
-          First published on <a href={original.url}>{original.name}</a>.
-        </p>
-      )
-    }
+    {original && (
+      <p>
+        First published on <a href={original.url}>{original.name}</a>.
+      </p>
+    )}
   </Fragment>
   <Content />
   <nav slot="after" class="more" aria-label="Other posts">
-    {newer && <p>Newer: <a href={postHref(newer)}>{newer.data.title}</a></p>}
-    {older && <p>Older: <a href={postHref(older)}>{older.data.title}</a></p>}
+    {newer && (
+      <p>
+        Newer: <a href={postHref(newer)}>{newer.data.title}</a>
+      </p>
+    )}
+    {older && (
+      <p>
+        Older: <a href={postHref(older)}>{older.data.title}</a>
+      </p>
+    )}
   </nav>
 </ArticleLayout>
 

@@ -6,19 +6,21 @@ const path = Astro.url.pathname;
 
 <header class="site-header">
   <div class="container bar">
-    <a href="/" class="wordmark" aria-current={path === '/' ? 'page' : undefined}>{SITE.name}</a>
-    <button type="button" class="menu-button" id="menu-button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <a href="/" class="wordmark" aria-current={path === '/' ? 'page' : undefined}>
+      {SITE.name}
+    </a>
+    <button type="button" class="menu-button" id="menu-button" aria-expanded="false" aria-controls="site-nav">
+      Menu
+    </button>
     <nav id="site-nav" aria-label="Main">
       <ul>
-        {
-          NAV.map(({ href, label }) => (
-            <li>
-              <a href={href} aria-current={path === href ? 'page' : path.startsWith(href) ? 'true' : undefined}>
-                {label}
-              </a>
-            </li>
-          ))
-        }
+        {NAV.map(({ href, label }) => (
+          <li>
+            <a href={href} aria-current={path === href ? 'page' : path.startsWith(href) ? 'true' : undefined}>
+              {label}
+            </a>
+          </li>
+        ))}
       </ul>
       <button type="button" class="theme-button" id="theme-button">
         <span class="to-dark">Dark theme</span>
@@ -139,8 +141,8 @@ const path = Astro.url.pathname;
     color: var(--text-primary);
     font-weight: 650;
     /* The running stitch that marks requests in the failover demo. */
-    background: repeating-linear-gradient(90deg, var(--accent-primary) 0 8px, transparent 8px 12px) 0.7rem calc(100% - 0.35rem) /
-      calc(100% - 1.4rem) 2px no-repeat;
+    background: repeating-linear-gradient(90deg, var(--accent-primary) 0 8px, transparent 8px 12px) 0.7rem
+      calc(100% - 0.35rem) / calc(100% - 1.4rem) 2px no-repeat;
   }
 
   .menu-button,

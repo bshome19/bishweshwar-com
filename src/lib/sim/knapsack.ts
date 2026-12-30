@@ -70,7 +70,7 @@ export function quantumInspired(problem: Knapsack, options: SearchOptions): Sear
   let bestBits = new Uint8Array(n);
   const history: SearchResult['history'] = [];
 
-  for (let used = 0; used + options.population <= options.evaluations; ) {
+  for (let used = 0; used + options.population <= options.evaluations;) {
     for (const genes of angles) {
       const bits = Uint8Array.from(genes, (angle) => (rng() < Math.sin(angle) ** 2 ? 1 : 0));
       const value = repair(bits, problem, rng);
@@ -96,7 +96,7 @@ export function classicalGenetic(problem: Knapsack, options: SearchOptions): Sea
   const n = problem.weights.length;
   const score = (bits: Uint8Array) => ({ bits, value: repair(bits, problem, rng) });
   let people = Array.from({ length: options.population }, () =>
-    score(Uint8Array.from({ length: n }, () => (rng() < 0.5 ? 1 : 0))),
+    score(Uint8Array.from({ length: n }, () => (rng() < 0.5 ? 1 : 0)))
   );
   const fittest = () => people.reduce((a, b) => (b.value > a.value ? b : a));
   const pick = () => {
@@ -107,7 +107,7 @@ export function classicalGenetic(problem: Knapsack, options: SearchOptions): Sea
 
   let best = fittest();
   const history = [{ evaluations: options.population, best: best.value }];
-  for (let used = options.population; used + options.population <= options.evaluations; ) {
+  for (let used = options.population; used + options.population <= options.evaluations;) {
     const next = [best];
     while (next.length < options.population + 1) {
       const mother = pick();

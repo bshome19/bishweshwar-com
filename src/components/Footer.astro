@@ -18,9 +18,23 @@ const here = [
 
 <footer class="site-footer">
   <div class="container inner">
-    <p>{SITE.name}, {SITE.location}</p>
-    <ul>{elsewhere.map(({ href, label }) => <li><a href={href}>{label}</a></li>)}</ul>
-    <ul>{here.map(({ href, label }) => <li><a href={href}>{label}</a></li>)}</ul>
+    <p>
+      {SITE.name}, {SITE.location}
+    </p>
+    <ul>
+      {elsewhere.map(({ href, label }) => (
+        <li>
+          <a href={href}>{label}</a>
+        </li>
+      ))}
+    </ul>
+    <ul>
+      {here.map(({ href, label }) => (
+        <li>
+          <a href={href}>{label}</a>
+        </li>
+      ))}
+    </ul>
   </div>
 </footer>
 

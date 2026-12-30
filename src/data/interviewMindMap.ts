@@ -44,7 +44,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Keep method sets consistent: if one method requires *T, use *T across all methods on that struct.',
         ],
         trap: 'Copying a struct that embeds a sync.Mutex silently breaks mutual exclusion and causes runtime data races. Always run `go vet` in CI to catch lock copies.',
-        question: 'Why does using a value receiver on a struct containing a sync.RWMutex and a map cause a data race even though the method calls Lock()?',
+        question:
+          'Why does using a value receiver on a struct containing a sync.RWMutex and a map cause a data race even though the method calls Lock()?',
         lessonUrl: '/learn/golang-internals/memory-receivers-and-defer/',
       },
       {
@@ -56,7 +57,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Wrapping a loop body in a helper function ensures file handles, DB rows, and HTTP response bodies close on each iteration.',
         ],
         trap: 'Calling `defer resp.Body.Close()` inside a `for` loop leaks file descriptors until the entire function exits; deferring `mu.Unlock()` inside a loop deadlocks on the second iteration, when it locks the same mutex again.',
-        question: 'What happens if you call `defer resp.Body.Close()` inside a loop making 10,000 HTTP requests, and how do you fix it cleanly?',
+        question:
+          'What happens if you call `defer resp.Body.Close()` inside a loop making 10,000 HTTP requests, and how do you fix it cleanly?',
         lessonUrl: '/learn/golang-internals/memory-receivers-and-defer/',
       },
       {
@@ -68,7 +70,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Calling `delete(m, k)` frees references for GC, but Go maps never shrink their table. Rebuild a huge map after a spike to get the memory back.',
         ],
         trap: 'Never mutate a map (even lazy-deleting expired keys) while holding `RLock()`, and never upgrade `RLock()` to `Lock()` without unlocking first—instant deadlock.',
-        question: 'How does sharding a map reduce tail latency during a 2-million-key TTL purge, and why does a Go map retain RAM after `delete()`?',
+        question:
+          'How does sharding a map reduce tail latency during a 2-million-key TTL purge, and why does a Go map retain RAM after `delete()`?',
         lessonUrl: '/learn/golang-internals/concurrency-channels-and-worker-pools/',
       },
       {
@@ -80,7 +83,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Running the closer in its own goroutine lets the caller drain `results` concurrently, preventing deadlocks when `numJobs > cap(results)`.',
         ],
         trap: 'Closing a shared fan-in channel from individual workers causes `send on closed channel` panics; passing `sync.WaitGroup` by value deadlocks `wg.Wait()` forever.',
-        question: 'Why does moving `wg.Wait(); close(results)` out of a goroutine work when `cap(results) == numJobs` but deadlock immediately when `cap(results) == 1`?',
+        question:
+          'Why does moving `wg.Wait(); close(results)` out of a goroutine work when `cap(results) == numJobs` but deadlock immediately when `cap(results) == 1`?',
         lessonUrl: '/learn/golang-internals/concurrency-channels-and-worker-pools/',
       },
       {
@@ -92,7 +96,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Check for leaks in tests with `go.uber.org/goleak`, or run the code in a `testing/synctest` bubble, which fails if a goroutine never ends.',
         ],
         trap: 'An unbuffered channel send without `<-ctx.Done()` leaks the worker goroutine permanently whenever the consumer returns early on an error or timeout.',
-        question: 'How do you guarantee zero goroutine leaks in a fan-out worker pool when a global 200ms request timeout fires mid-execution?',
+        question:
+          'How do you guarantee zero goroutine leaks in a fan-out worker pool when a global 200ms request timeout fires mid-execution?',
         lessonUrl: '/learn/golang-internals/concurrency-channels-and-worker-pools/',
       },
       {
@@ -104,7 +109,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Tune `http.Transport` (`MaxIdleConnsPerHost`, `IdleConnTimeout`) and always drain and close `resp.Body` to reuse keep-alive TCP sockets.',
         ],
         trap: 'Closing an HTTP/1.1 `resp.Body` without draining it can prevent connection reuse, which exhausts local ports under heavy outbound load.',
-        question: 'Why are Go’s default `http.ListenAndServe` and `http.Client` unsafe in production, and which exact timeouts should you configure?',
+        question:
+          'Why are Go’s default `http.ListenAndServe` and `http.Client` unsafe in production, and which exact timeouts should you configure?',
         lessonUrl: '/learn/golang-internals/production-hardening-and-profiling/',
       },
       {
@@ -116,7 +122,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'After the server drains, flush async Kafka/telemetry buffers and close database connection pools cleanly.',
         ],
         trap: 'Calling `srv.Close()` immediately tears down active sockets and drops in-flight client requests instead of draining them gracefully.',
-        question: 'Walk through the exact sequence of steps a Go microservice should execute when it receives `SIGTERM` during a deployment.',
+        question:
+          'Walk through the exact sequence of steps a Go microservice should execute when it receives `SIGTERM` during a deployment.',
         lessonUrl: '/learn/golang-internals/production-hardening-and-profiling/',
       },
       {
@@ -128,7 +135,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Always inspect wrapped (`%w`) errors with `errors.Is` and `errors.As` instead of direct `==` comparisons.',
         ],
         trap: 'Importing `_ "net/http/pprof"` registers debug handlers on `http.DefaultServeMux`—using the default mux for public routes accidentally exposes profiling endpoints.',
-        question: 'How does `GOMEMLIMIT` prevent Exit Code 137 restarts in containerized Go services, and how do you safely expose `pprof`?',
+        question:
+          'How does `GOMEMLIMIT` prevent Exit Code 137 restarts in containerized Go services, and how do you safely expose `pprof`?',
         lessonUrl: '/learn/golang-internals/production-hardening-and-profiling/',
       },
     ],
@@ -161,7 +169,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Background `VACUUM` reclaims dead tuples left behind by updates and deletes.',
         ],
         trap: 'If `autovacuum` cannot keep up with heavy `UPDATE` churn, table bloat degrades query latency and risks transaction ID wraparound.',
-        question: 'How does MVCC allow concurrent reads and writes without locking, and what maintenance overhead does it introduce?',
+        question:
+          'How does MVCC allow concurrent reads and writes without locking, and what maintenance overhead does it introduce?',
         lessonUrl: '/learn/databases/indexes-b-trees-and-lsm-trees/',
       },
       {
@@ -173,7 +182,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Every index accelerates reads at the expense of extra disk/RAM and slower `INSERT`/`UPDATE` writes.',
         ],
         trap: 'Adding too many secondary indexes on a write-heavy table tanks write throughput because every index must be updated on each row mutation.',
-        question: "Given a composite index on `(tenant_id, domain, created_at)`, why will `WHERE domain = 'example.com'` still perform a slow scan?",
+        question:
+          "Given a composite index on `(tenant_id, domain, created_at)`, why will `WHERE domain = 'example.com'` still perform a slow scan?",
         lessonUrl: '/learn/databases/indexes-b-trees-and-lsm-trees/',
       },
       {
@@ -185,7 +195,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Keyset pagination stays stable even when new rows are inserted concurrently.',
         ],
         trap: 'Using `OFFSET` on live event tables causes duplicate or skipped records whenever new rows arrive while a user pages forward.',
-        question: 'Why does deep `OFFSET` pagination degrade linearly with page number, and how does keyset pagination fix both performance and consistency?',
+        question:
+          'Why does deep `OFFSET` pagination degrade linearly with page number, and how does keyset pagination fix both performance and consistency?',
         lessonUrl: '/learn/apis/idempotency-and-api-versioning/',
       },
       {
@@ -197,7 +208,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Ideal for massive write-heavy telemetry, time-series logs, and horizontally sharded key-value lookups.',
         ],
         trap: 'Background SSTable compaction can cause read and I/O spikes if Bloom filters and compaction strategies are not tuned.',
-        question: 'Why do LSM-Tree databases outperform B+ Tree databases on write-heavy security and telemetry ingestion pipelines?',
+        question:
+          'Why do LSM-Tree databases outperform B+ Tree databases on write-heavy security and telemetry ingestion pipelines?',
         lessonUrl: '/learn/databases/indexes-b-trees-and-lsm-trees/',
       },
       {
@@ -209,7 +221,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Ideal for hot lookup caches, distributed rate limiters, and short-lived session state.',
         ],
         trap: 'Performing a separate `GET` followed by `SET` is not atomic—under concurrent workers, race conditions allow duplicate alerts or bypassed rate limits.',
-        question: 'How does `SET key 1 EX 300 NX` prevent race conditions in distributed alert deduplication compared to `GET` + `SET`?',
+        question:
+          'How does `SET key 1 EX 300 NX` prevent race conditions in distributed alert deduplication compared to `GET` + `SET`?',
         lessonUrl: '/learn/caching/caching-topologies-and-eviction/',
       },
       {
@@ -221,7 +234,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Use Go’s `singleflight` to coalesce concurrent cache misses into one DB query, and add a short L1 in-memory pod cache for super hot keys.',
         ],
         trap: 'When a super hot key expires under heavy traffic, thousands of simultaneous misses can slam the primary DB at once (Cache Stampede).',
-        question: 'What is a Cache Stampede, and which three techniques together prevent it in a high-throughput Go service?',
+        question:
+          'What is a Cache Stampede, and which three techniques together prevent it in a high-throughput Go service?',
         lessonUrl: '/learn/caching/thundering-herd-and-stampede-prevention/',
       },
       {
@@ -233,7 +247,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Raft consensus (etcd, CockroachDB) elects a single Leader and commits writes only after a Majority Quorum (2/3 or 3/5) persists to disk.',
         ],
         trap: 'LWW can silently overwrite concurrent updates due to clock skew, while cross-region Raft adds inter-region network RTT to every single write.',
-        question: 'Compare Active-Passive, Active-Active with LWW, and Raft consensus in terms of write latency, conflict handling, and failover.',
+        question:
+          'Compare Active-Passive, Active-Active with LWW, and Raft consensus in terms of write latency, conflict handling, and failover.',
         lessonUrl: '/learn/distributed-systems/consensus-raft-paxos/',
       },
     ],
@@ -254,7 +269,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Place Load Balancers and NAT Gateways in public subnets; keep Kubernetes worker nodes and databases strictly in private subnets.',
         ],
         trap: 'Deploying only one NAT Gateway in a single AZ creates a cross-AZ data transfer bill and a single point of failure for outbound traffic.',
-        question: 'How does a microservice running in an AWS private subnet securely call an external HTTPS API without exposing itself to inbound internet traffic?',
+        question:
+          'How does a microservice running in an AWS private subnet securely call an external HTTPS API without exposing itself to inbound internet traffic?',
         lessonUrl: '/learn/cloud/cloud-primitives-and-cost-optimization/',
       },
       {
@@ -266,7 +282,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Eliminates public internet exposure and slashes NAT Gateway data-processing bills for large S3 snapshot reads.',
         ],
         trap: 'Routing heavy S3 downloads through a NAT Gateway instead of a free VPC Gateway Endpoint can silently inflate monthly AWS networking bills.',
-        question: 'When should you choose a VPC Gateway Endpoint over an Interface Endpoint (PrivateLink) for accessing S3 from private EKS pods?',
+        question:
+          'When should you choose a VPC Gateway Endpoint over an Interface Endpoint (PrivateLink) for accessing S3 from private EKS pods?',
         lessonUrl: '/learn/cloud/cloud-primitives-and-cost-optimization/',
       },
       {
@@ -278,7 +295,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Use SGs for least-privilege microservice rules and NACLs for emergency subnet-level IP/CIDR blocklisting.',
         ],
         trap: 'Adding a custom NACL rule without allowing outbound ephemeral ports `1024–65535` silently drops all return TCP/HTTPS responses.',
-        question: 'Explain three key differences between AWS Security Groups and NACLs, and why stateless NACLs can break return traffic.',
+        question:
+          'Explain three key differences between AWS Security Groups and NACLs, and why stateless NACLs can break return traffic.',
         lessonUrl: '/learn/cloud/cloud-primitives-and-cost-optimization/',
       },
       {
@@ -302,7 +320,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Grants short-lived, automatically rotated credentials per workload.',
         ],
         trap: 'If pods share the underlying EC2 node IAM role, a single compromised container can access every S3 bucket or secret used by co-located pods.',
-        question: 'Why is using EKS Pod Identity or IRSA strictly better than granting S3 permissions to the EKS worker node IAM role?',
+        question:
+          'Why is using EKS Pod Identity or IRSA strictly better than granting S3 permissions to the EKS worker node IAM role?',
         lessonUrl: '/learn/security/zero-trust-architecture-and-mtls/',
       },
       {
@@ -326,7 +345,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Versioned S3 snapshots allow instant, safe rollbacks if a bad configuration or rule bundle ships.',
         ],
         trap: 'Setting excessively long DNS TTLs in Route 53 delays regional failover when an entire region degrades.',
-        question: 'How do Route 53, CloudFront, and versioned S3 buckets work together to serve millions of globally distributed clients?',
+        question:
+          'How do Route 53, CloudFront, and versioned S3 buckets work together to serve millions of globally distributed clients?',
         lessonUrl: '/learn/cloud/multi-region-disaster-recovery/',
       },
       {
@@ -338,7 +358,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Store database credentials and third-party API keys in AWS Secrets Manager with automated rotation.',
         ],
         trap: 'Baking secrets into Docker images or plain Kubernetes ConfigMaps exposes credentials in CI logs, registries, and etcd backups.',
-        question: 'How do you manage encryption at rest, encryption in transit, and secret rotation for a cloud microservice on AWS?',
+        question:
+          'How do you manage encryption at rest, encryption in transit, and secret rotation for a cloud microservice on AWS?',
         lessonUrl: '/learn/security/zero-trust-architecture-and-mtls/',
       },
     ],
@@ -359,7 +380,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Linux cgroups enforce hard resource ceilings on CPU, memory, and disk I/O.',
         ],
         trap: 'Because containers share the host kernel, running containers as `root` with privileged capabilities risks full host breakout.',
-        question: 'What exact Linux kernel primitives make containers possible, and why are containers faster to start than VMs?',
+        question:
+          'What exact Linux kernel primitives make containers possible, and why are containers faster to start than VMs?',
         lessonUrl: '/learn/containers-kubernetes/docker-internals-and-multistage-builds/',
       },
       {
@@ -371,7 +393,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Shrinks image size from ~800 MB to ~15 MB, accelerates K8s pod pulls, and removes the shell and packages that most image CVEs come from.',
         ],
         trap: 'Multi-stage builds shrink image size on disk and attack surface—not runtime RAM—and `distroless` has no shell (use `kubectl debug` ephemeral containers).',
-        question: 'Why do production Go services use multi-stage Dockerfiles with `distroless:nonroot` instead of shipping the `golang` base image?',
+        question:
+          'Why do production Go services use multi-stage Dockerfiles with `distroless:nonroot` instead of shipping the `golang` base image?',
         lessonUrl: '/learn/containers-kubernetes/docker-internals-and-multistage-builds/',
       },
       {
@@ -383,7 +406,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           '`none`: air-gapped sandbox with no network interface; `overlay`: multi-host VXLAN tunneling.',
         ],
         trap: 'Using `host` networking removes port isolation, so two containers on the same node cannot bind to the same port.',
-        question: 'Compare Docker `bridge`, `host`, and `overlay` networking modes and when you would choose `host` mode.',
+        question:
+          'Compare Docker `bridge`, `host`, and `overlay` networking modes and when you would choose `host` mode.',
         lessonUrl: '/learn/containers-kubernetes/docker-internals-and-multistage-builds/',
       },
       {
@@ -395,7 +419,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Kubernetes continuously reconciles actual cluster state toward your declarative desired state.',
         ],
         trap: 'If `etcd` loses majority quorum (e.g., 2 of 3 nodes down), the control plane cannot schedule pods or accept writes—always run odd-numbered `etcd` nodes.',
-        question: 'Walk through what happens across the Control Plane and Worker Nodes from the moment you run `kubectl apply`.',
+        question:
+          'Walk through what happens across the Control Plane and Worker Nodes from the moment you run `kubectl apply`.',
         lessonUrl: '/learn/containers-kubernetes/kubernetes-architecture-and-production-triage/',
       },
       {
@@ -419,7 +444,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Readiness Probe temporarily removes overloaded or draining pods from Service/ALB endpoints without killing them.',
         ],
         trap: 'Never check a database or Redis in a Liveness Probe. A short database outage would make Kubernetes restart every healthy pod.',
-        question: 'Why is putting a PostgreSQL health check inside a Kubernetes Liveness Probe a dangerous production anti-pattern?',
+        question:
+          'Why is putting a PostgreSQL health check inside a Kubernetes Liveness Probe a dangerous production anti-pattern?',
         lessonUrl: '/learn/containers-kubernetes/kubernetes-architecture-and-production-triage/',
       },
       {
@@ -431,7 +457,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Use HPA (CPU/memory) or KEDA (Kafka lag / queue depth) to autoscale replicas smoothly.',
         ],
         trap: 'Average node CPU can look completely healthy (30%) while tight pod CPU limits cause severe Linux CFS throttling and p99 latency spikes.',
-        question: 'How can a Kubernetes pod suffer 800ms p99 latency spikes when average node CPU is only 30%, and what does Exit Code 137 mean?',
+        question:
+          'How can a Kubernetes pod suffer 800ms p99 latency spikes when average node CPU is only 30%, and what does Exit Code 137 mean?',
         lessonUrl: '/learn/containers-kubernetes/kubernetes-architecture-and-production-triage/',
       },
       {
@@ -443,7 +470,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Pair with Go `SIGTERM` handling and `srv.Shutdown(ctx)` so in-flight requests finish cleanly.',
         ],
         trap: 'If `terminationGracePeriodSeconds` is shorter than `preStop` sleep + app shutdown timeout, Kubernetes sends `SIGKILL` mid-drain.',
-        question: 'Why do deployments sometimes trigger 3–4 seconds of `502 Bad Gateway` errors, and what K8s + Go fixes make rollouts zero-downtime?',
+        question:
+          'Why do deployments sometimes trigger 3–4 seconds of `502 Bad Gateway` errors, and what K8s + Go fixes make rollouts zero-downtime?',
         lessonUrl: '/learn/containers-kubernetes/kubernetes-architecture-and-production-triage/',
       },
     ],
@@ -477,7 +505,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Externalize shared state to Redis, SQL/NoSQL databases, or S3 so any pod can serve any request.',
         ],
         trap: 'Keeping an in-memory rate-limit map inside 5 scaled pods lets an attacker send 5x the intended quota across the load balancer.',
-        question: 'Why does an in-memory Go rate limiter break the moment you scale from 1 pod to 5 pods behind a Load Balancer?',
+        question:
+          'Why does an in-memory Go rate limiter break the moment you scale from 1 pod to 5 pods behind a Load Balancer?',
         lessonUrl: '/learn/scalability/horizontal-scaling-and-bottlenecks/',
       },
       {
@@ -489,7 +518,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Defend against bad upstream feeds using a Protected Allowlist, 1% canary rollouts, versioned S3 rollbacks, and Fail-Open defaults.',
         ],
         trap: 'Failing closed on a cloud outage in consumer DNS filtering cuts off customer internet—prefer failing open, with a cache at the edge.',
-        question: 'How do you protect a read-heavy global lookup service from both a Redis outage and a corrupted third-party blocklist feed?',
+        question:
+          'How do you protect a read-heavy global lookup service from both a Redis outage and a corrupted third-party blocklist feed?',
         lessonUrl: '/learn/caching/thundering-herd-and-stampede-prevention/',
       },
       {
@@ -501,7 +531,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Fan out to Consumer Group A (Redis dedup + real-time alerts) and Consumer Group B (batch writes to LSM DB + S3 archive + DLQ).',
         ],
         trap: 'Writing high-volume telemetry synchronously into PostgreSQL melts the database during DDoS or botnet spikes.',
-        question: 'Why is `device_id` an effective Kafka partition key for security telemetry, and why should ingestion APIs return `202 Accepted`?',
+        question:
+          'Why is `device_id` an effective Kafka partition key for security telemetry, and why should ingestion APIs return `202 Accepted`?',
         lessonUrl: '/learn/messaging/queue-backpressure-and-lag/',
       },
       {
@@ -513,7 +544,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Deduplicate alert storms with Redis `SET alert:{device}:{type} 1 EX 300 NX` so a 50k-packet scan sends 1 notification per cooldown window.',
         ],
         trap: 'Without alert deduplication, a single port scan or DDoS burst can exhaust push-notification quotas and flood customer devices.',
-        question: 'How do Token Bucket rate limiting and Redis `SET NX EX` alert deduplication protect backend systems during traffic bursts?',
+        question:
+          'How do Token Bucket rate limiting and Redis `SET NX EX` alert deduplication protect backend systems during traffic bursts?',
         lessonUrl: '/learn/case-studies/distributed-rate-limiter/',
       },
       {
@@ -525,7 +557,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Reverse/Forward Proxy: terminates and mediates connections between clients and upstream servers for TLS, routing, or caching.',
         ],
         trap: 'Relying only on an L3/L4 firewall leaves port 443 wide open to L7 application exploits like SQL injection and credential stuffing.',
-        question: 'What layer of the OSI model do a Firewall, a WAF, and a Reverse Proxy each operate on, and what threats does each stop?',
+        question:
+          'What layer of the OSI model do a Firewall, a WAF, and a Reverse Proxy each operate on, and what threats does each stop?',
         lessonUrl: '/learn/networking/transport-protocols-tcp-udp/',
       },
       {
@@ -537,7 +570,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Tunnels (IPsec, WireGuard, GRE) encapsulate packets securely; NAT statefully maps IPv4 ports while NPTv6 statelessly translates only the 64-bit IPv6 prefix.',
         ],
         trap: 'Tunnel encapsulation adds header bytes—forgetting to adjust MTU/MSS causes silent packet fragmentation and mysterious connection hangs.',
-        question: 'What is the operational risk of deploying IPS inline compared to IDS, and why does MTU matter in VPN/GRE tunneling?',
+        question:
+          'What is the operational risk of deploying IPS inline compared to IDS, and why does MTU matter in VPN/GRE tunneling?',
         lessonUrl: '/learn/networking/dns-and-tls-handshake/',
       },
       {
@@ -549,7 +583,8 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
           'Use `tcpdump` / Wireshark (`tcp.analysis.retransmission`, `tcp.flags.reset == 1`, `dns.flags.rcode != 0`) to prove network vs. application bottlenecks.',
         ],
         trap: 'Guessing optimizations before profiling wastes incident time—always prove whether latency is network, kernel/cgroup, Go runtime, or DB first.',
-        question: 'If Wireshark shows a fast TCP handshake and HTTP request delivery followed by a 2-second silence before the response, which layer do you debug next?',
+        question:
+          'If Wireshark shows a fast TCP handshake and HTTP request delivery followed by a 2-second silence before the response, which layer do you debug next?',
         lessonUrl: '/learn/observability/metrics-logs-traces-three-pillars/',
       },
     ],
@@ -557,39 +592,152 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
 ];
 
 export const INTERVIEW_GLOSSARY: GlossaryTerm[] = [
-  { term: 'SQL', full: 'Structured Query Language', desc: 'Relational database query language with strict schemas and ACID transactions.' },
-  { term: 'WAL', full: 'Write-Ahead Log', desc: 'Sequential append-only disk log written before updating DB pages for crash durability.' },
-  { term: 'MVCC', full: 'Multi-Version Concurrency Control', desc: 'Stores row snapshots so readers never block writers and writers never block readers.' },
-  { term: 'LSM', full: 'Log-Structured Merge-Tree', desc: 'Write-optimized storage engine (MemTable + WAL + SSTables) used by Cassandra and RocksDB.' },
-  { term: 'LWW', full: 'Last-Write-Wins', desc: 'Conflict resolution strategy where the latest timestamp overwrites concurrent writes.' },
-  { term: 'Raft', full: 'Raft Consensus Algorithm', desc: 'Leader-based consensus requiring a majority quorum for strongly consistent writes (etcd, CockroachDB).' },
-  { term: 'RPO', full: 'Recovery Point Objective', desc: 'Maximum acceptable data loss measured in time during a disaster.' },
-  { term: 'RTO', full: 'Recovery Time Objective', desc: 'Maximum acceptable downtime before a service must be restored.' },
+  {
+    term: 'SQL',
+    full: 'Structured Query Language',
+    desc: 'Relational database query language with strict schemas and ACID transactions.',
+  },
+  {
+    term: 'WAL',
+    full: 'Write-Ahead Log',
+    desc: 'Sequential append-only disk log written before updating DB pages for crash durability.',
+  },
+  {
+    term: 'MVCC',
+    full: 'Multi-Version Concurrency Control',
+    desc: 'Stores row snapshots so readers never block writers and writers never block readers.',
+  },
+  {
+    term: 'LSM',
+    full: 'Log-Structured Merge-Tree',
+    desc: 'Write-optimized storage engine (MemTable + WAL + SSTables) used by Cassandra and RocksDB.',
+  },
+  {
+    term: 'LWW',
+    full: 'Last-Write-Wins',
+    desc: 'Conflict resolution strategy where the latest timestamp overwrites concurrent writes.',
+  },
+  {
+    term: 'Raft',
+    full: 'Raft Consensus Algorithm',
+    desc: 'Leader-based consensus requiring a majority quorum for strongly consistent writes (etcd, CockroachDB).',
+  },
+  {
+    term: 'RPO',
+    full: 'Recovery Point Objective',
+    desc: 'Maximum acceptable data loss measured in time during a disaster.',
+  },
+  {
+    term: 'RTO',
+    full: 'Recovery Time Objective',
+    desc: 'Maximum acceptable downtime before a service must be restored.',
+  },
   { term: 'VPC', full: 'Virtual Private Cloud', desc: 'Isolated virtual network environment inside AWS.' },
-  { term: 'IGW', full: 'Internet Gateway', desc: 'Horizontally scaled gateway connecting a Public Subnet to the internet.' },
-  { term: 'NAT', full: 'Network Address Translation', desc: 'Translates private IPs to public IPs so private subnets can make outbound internet calls.' },
-  { term: 'SG', full: 'Security Group', desc: 'Stateful, allow-only firewall attached to an instance, ENI, or load balancer.' },
-  { term: 'NACL', full: 'Network Access Control List', desc: 'Stateless, allow+deny firewall evaluated in order at the subnet boundary.' },
-  { term: 'ALB', full: 'Application Load Balancer', desc: 'Layer 7 HTTP/HTTPS/gRPC load balancer with path routing, TLS termination, and WAF support.' },
-  { term: 'NLB', full: 'Network Load Balancer', desc: 'Layer 4 TCP/UDP ultra-low-latency load balancer preserving client IPs and static IPs.' },
-  { term: 'WAF', full: 'Web Application Firewall', desc: 'Layer 7 firewall filtering SQLi, XSS, bot traffic, and HTTP rate floods.' },
-  { term: 'IRSA', full: 'IAM Roles for Service Accounts', desc: 'OIDC-based mechanism granting Kubernetes pods least-privilege AWS IAM roles.' },
-  { term: 'cgroups', full: 'Linux Control Groups', desc: 'Kernel mechanism limiting and accounting container CPU, memory, and I/O usage.' },
-  { term: 'CFS', full: 'Completely Fair Scheduler', desc: 'Former default Linux scheduler. Its bandwidth control still throttles containers that use up their CPU quota.' },
-  { term: 'OOM', full: 'Out Of Memory (Exit 137)', desc: 'The kernel kills a process when its container reaches the memory limit and nothing more can be freed.' },
-  { term: 'PVC', full: 'PersistentVolumeClaim', desc: 'Kubernetes request for durable storage attached to StatefulSet pods.' },
-  { term: 'HPA', full: 'Horizontal Pod Autoscaler', desc: 'Automatically scales pod replica counts based on CPU, memory, or custom metrics.' },
-  { term: 'PDB', full: 'PodDisruptionBudget', desc: 'Minimum number of pods Kubernetes must keep available during voluntary disruptions.' },
-  { term: 'IDS', full: 'Intrusion Detection System', desc: 'Passively monitors copied network traffic and raises security alerts.' },
-  { term: 'IPS', full: 'Intrusion Prevention System', desc: 'Sits inline in the network path and actively drops malicious packets.' },
-  { term: 'DPI', full: 'Deep Packet Inspection', desc: 'Inspects packet payloads beyond L3/L4 headers to classify protocols and threats.' },
-  { term: 'mTLS', full: 'Mutual TLS', desc: 'Two-way TLS where both client and server verify cryptographic certificates.' },
-  { term: 'MTU', full: 'Maximum Transmission Unit', desc: 'Largest packet size transmittable without fragmentation—critical in VPN/GRE tunnels.' },
-  { term: 'GMP', full: 'Goroutine, Machine, Processor', desc: 'Go’s M:N runtime scheduler multiplexing goroutines onto OS threads.' },
-  { term: 'pprof', full: 'Go Performance Profiler', desc: 'Built-in Go profiling tool for live CPU, heap allocation, and goroutine inspection.' },
+  {
+    term: 'IGW',
+    full: 'Internet Gateway',
+    desc: 'Horizontally scaled gateway connecting a Public Subnet to the internet.',
+  },
+  {
+    term: 'NAT',
+    full: 'Network Address Translation',
+    desc: 'Translates private IPs to public IPs so private subnets can make outbound internet calls.',
+  },
+  {
+    term: 'SG',
+    full: 'Security Group',
+    desc: 'Stateful, allow-only firewall attached to an instance, ENI, or load balancer.',
+  },
+  {
+    term: 'NACL',
+    full: 'Network Access Control List',
+    desc: 'Stateless, allow+deny firewall evaluated in order at the subnet boundary.',
+  },
+  {
+    term: 'ALB',
+    full: 'Application Load Balancer',
+    desc: 'Layer 7 HTTP/HTTPS/gRPC load balancer with path routing, TLS termination, and WAF support.',
+  },
+  {
+    term: 'NLB',
+    full: 'Network Load Balancer',
+    desc: 'Layer 4 TCP/UDP ultra-low-latency load balancer preserving client IPs and static IPs.',
+  },
+  {
+    term: 'WAF',
+    full: 'Web Application Firewall',
+    desc: 'Layer 7 firewall filtering SQLi, XSS, bot traffic, and HTTP rate floods.',
+  },
+  {
+    term: 'IRSA',
+    full: 'IAM Roles for Service Accounts',
+    desc: 'OIDC-based mechanism granting Kubernetes pods least-privilege AWS IAM roles.',
+  },
+  {
+    term: 'cgroups',
+    full: 'Linux Control Groups',
+    desc: 'Kernel mechanism limiting and accounting container CPU, memory, and I/O usage.',
+  },
+  {
+    term: 'CFS',
+    full: 'Completely Fair Scheduler',
+    desc: 'Former default Linux scheduler. Its bandwidth control still throttles containers that use up their CPU quota.',
+  },
+  {
+    term: 'OOM',
+    full: 'Out Of Memory (Exit 137)',
+    desc: 'The kernel kills a process when its container reaches the memory limit and nothing more can be freed.',
+  },
+  {
+    term: 'PVC',
+    full: 'PersistentVolumeClaim',
+    desc: 'Kubernetes request for durable storage attached to StatefulSet pods.',
+  },
+  {
+    term: 'HPA',
+    full: 'Horizontal Pod Autoscaler',
+    desc: 'Automatically scales pod replica counts based on CPU, memory, or custom metrics.',
+  },
+  {
+    term: 'PDB',
+    full: 'PodDisruptionBudget',
+    desc: 'Minimum number of pods Kubernetes must keep available during voluntary disruptions.',
+  },
+  {
+    term: 'IDS',
+    full: 'Intrusion Detection System',
+    desc: 'Passively monitors copied network traffic and raises security alerts.',
+  },
+  {
+    term: 'IPS',
+    full: 'Intrusion Prevention System',
+    desc: 'Sits inline in the network path and actively drops malicious packets.',
+  },
+  {
+    term: 'DPI',
+    full: 'Deep Packet Inspection',
+    desc: 'Inspects packet payloads beyond L3/L4 headers to classify protocols and threats.',
+  },
+  {
+    term: 'mTLS',
+    full: 'Mutual TLS',
+    desc: 'Two-way TLS where both client and server verify cryptographic certificates.',
+  },
+  {
+    term: 'MTU',
+    full: 'Maximum Transmission Unit',
+    desc: 'Largest packet size transmittable without fragmentation—critical in VPN/GRE tunnels.',
+  },
+  {
+    term: 'GMP',
+    full: 'Goroutine, Machine, Processor',
+    desc: 'Go’s M:N runtime scheduler multiplexing goroutines onto OS threads.',
+  },
+  {
+    term: 'pprof',
+    full: 'Go Performance Profiler',
+    desc: 'Built-in Go profiling tool for live CPU, heap allocation, and goroutine inspection.',
+  },
 ];
 
-export const TOTAL_MIND_MAP_CONCEPTS = INTERVIEW_MIND_MAP_PILLARS.reduce(
-  (sum, pillar) => sum + pillar.nodes.length,
-  0
-);
+export const TOTAL_MIND_MAP_CONCEPTS = INTERVIEW_MIND_MAP_PILLARS.reduce((sum, pillar) => sum + pillar.nodes.length, 0);

@@ -13,19 +13,17 @@ const Heading = level === 2 ? 'h2' : 'h3';
 ---
 
 <ul class:list={['rows', { 'lead-first': lead }]}>
-  {
-    posts.map((post) => (
-      <li>
-        <Heading class="title">
-          <a href={postHref(post)}>{post.data.title}</a>
-        </Heading>
-        <p>{post.data.description}</p>
-        <p class="aside">
-          <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
-        </p>
-      </li>
-    ))
-  }
+  {posts.map((post) => (
+    <li>
+      <Heading class="title">
+        <a href={postHref(post)}>{post.data.title}</a>
+      </Heading>
+      <p>{post.data.description}</p>
+      <p class="aside">
+        <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
+      </p>
+    </li>
+  ))}
 </ul>
 
 <style>

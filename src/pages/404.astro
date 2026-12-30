@@ -10,8 +10,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <p class="lead">The address may be mistyped, or the page may have moved. These pages do exist:</p>
     </header>
     <ul class="rows">
-      <li><h2 class="title"><a href="/">Home</a></h2></li>
-      {NAV.map(({ href, label }) => <li><h2 class="title"><a href={href}>{label}</a></h2></li>)}
+      <li>
+        <h2 class="title">
+          <a href="/">Home</a>
+        </h2>
+      </li>
+      {NAV.map(({ href, label }) => (
+        <li>
+          <h2 class="title">
+            <a href={href}>{label}</a>
+          </h2>
+        </li>
+      ))}
     </ul>
   </div>
 </BaseLayout>

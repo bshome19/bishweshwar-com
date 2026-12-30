@@ -14,23 +14,23 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     <header class="page-header">
       <h1>Simulators</h1>
       <p class="lead">
-        Small models that run in your browser. The numbers come from running the algorithms, so you can trust what you see
-        within the limits each one states.
+        Small models that run in your browser. The numbers come from running the algorithms, so you can trust what you
+        see within the limits each one states.
       </p>
     </header>
     <nav aria-label="Simulators">
       <ul>
-        {
-          SIMULATOR_IDS.map((id) => (
-            <li>
-              <a href={`#${SIMULATORS[id].anchor}`}>{SIMULATORS[id].title}</a>
-              <span class="muted">{SIMULATORS[id].blurb}</span>
-            </li>
-          ))
-        }
+        {SIMULATOR_IDS.map((id) => (
+          <li>
+            <a href={`#${SIMULATORS[id].anchor}`}>{SIMULATORS[id].title}</a>
+            <span class="muted">{SIMULATORS[id].blurb}</span>
+          </li>
+        ))}
       </ul>
     </nav>
-    {SIMULATOR_IDS.map((id) => <LessonSim sim={id} />)}
+    {SIMULATOR_IDS.map((id) => (
+      <LessonSim sim={id} />
+    ))}
   </div>
 </BaseLayout>
 

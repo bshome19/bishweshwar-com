@@ -11,19 +11,17 @@ const Heading = Astro.props.level === 3 ? 'h3' : 'h2';
 ---
 
 <ul class="rows">
-  {
-    Astro.props.labs.map((lab) => (
-      <li>
-        <Heading class="title">
-          <a href={labHref(lab)}>{lab.data.title}</a>
-        </Heading>
-        <p>{lab.data.description}</p>
-        <p class="aside">
-          {LAB_CATEGORIES[lab.data.category].title}
-          {lab.data.simulator && <br />}
-          {lab.data.simulator && 'Runs in the browser'}
-        </p>
-      </li>
-    ))
-  }
+  {Astro.props.labs.map((lab) => (
+    <li>
+      <Heading class="title">
+        <a href={labHref(lab)}>{lab.data.title}</a>
+      </Heading>
+      <p>{lab.data.description}</p>
+      <p class="aside">
+        {LAB_CATEGORIES[lab.data.category].title}
+        {lab.data.simulator && <br />}
+        {lab.data.simulator && 'Runs in the browser'}
+      </p>
+    </li>
+  ))}
 </ul>

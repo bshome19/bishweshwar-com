@@ -33,9 +33,7 @@ export function redraw(container: HTMLElement, content: DocumentFragment): void 
 /** While a panel is open, keeps keyboard and screen reader focus out of the page behind it. */
 export function setPageInert(inert: boolean): void {
   document
-    .querySelectorAll<HTMLElement>(
-      '.site-header, .site-footer, .mm-top-bar, .mm-filter-bar, .mm-workspace'
-    )
+    .querySelectorAll<HTMLElement>('.site-header, .site-footer, .mm-top-bar, .mm-filter-bar, .mm-workspace')
     .forEach((el) => {
       el.inert = inert;
     });

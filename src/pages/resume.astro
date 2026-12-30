@@ -12,13 +12,24 @@ const contacts = [
 ];
 ---
 
-<BaseLayout title="Resume" description="Resume of Bishweshwar Shome, senior software engineer with 6+ years of experience in Go and Python.">
+<BaseLayout
+  title="Resume"
+  description="Resume of Bishweshwar Shome, senior software engineer with 6+ years of experience in Go and Python."
+>
   <div class="container page">
     <header class="page-header">
       <h1>{SITE.name}</h1>
       <p class="lead">Senior software engineer</p>
-      <ul class="contacts">{contacts.map(({ href, label }) => <li><a href={href}>{label}</a></li>)}</ul>
-      <button type="button" class="btn btn-primary no-print" id="print">Print or save as PDF</button>
+      <ul class="contacts">
+        {contacts.map(({ href, label }) => (
+          <li>
+            <a href={href}>{label}</a>
+          </li>
+        ))}
+      </ul>
+      <button type="button" class="btn btn-primary no-print" id="print">
+        Print or save as PDF
+      </button>
     </header>
 
     <p class="summary">{SUMMARY}</p>
@@ -30,50 +41,44 @@ const contacts = [
 
     <section>
       <h2>Projects</h2>
-      {
-        RESUME_PROJECTS.map(({ title, period, href, points }) => (
-          <div class="entry">
-            <h3>
-              <a href={href}>{title}</a>
-            </h3>
-            {period && <p class="muted">{period}</p>}
-            <ul>
-              {points.map((point) => (
-                <li>{point}</li>
-              ))}
-            </ul>
-          </div>
-        ))
-      }
+      {RESUME_PROJECTS.map(({ title, period, href, points }) => (
+        <div class="entry">
+          <h3>
+            <a href={href}>{title}</a>
+          </h3>
+          {period && <p class="muted">{period}</p>}
+          <ul>
+            {points.map((point) => (
+              <li>{point}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </section>
 
     <section>
       <h2>Skills</h2>
       <dl class="skills">
-        {
-          SKILLS.map(({ title, items }) => (
-            <div>
-              <dt>{title}</dt>
-              <dd>{items.join(', ')}</dd>
-            </div>
-          ))
-        }
+        {SKILLS.map(({ title, items }) => (
+          <div>
+            <dt>{title}</dt>
+            <dd>{items.join(', ')}</dd>
+          </div>
+        ))}
       </dl>
     </section>
 
     <section>
       <h2>Education</h2>
-      {
-        EDUCATION.map(({ degree, school, period, coursework }) => (
-          <div class="entry">
-            <h3>
-              {degree}, {school}
-            </h3>
-            <p class="muted">{period}</p>
-            {coursework && <p>Coursework: {coursework.join(', ')}</p>}
-          </div>
-        ))
-      }
+      {EDUCATION.map(({ degree, school, period, coursework }) => (
+        <div class="entry">
+          <h3>
+            {degree}, {school}
+          </h3>
+          <p class="muted">{period}</p>
+          {coursework && <p>Coursework: {coursework.join(', ')}</p>}
+        </div>
+      ))}
     </section>
 
     <section>

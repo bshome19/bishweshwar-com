@@ -29,45 +29,41 @@ const count = (track: string) => idsIn(track).length;
     <section class="section">
       <h2>Not sure where to start?</h2>
       <ul class="paths">
-        {
-          LEARNING_PATHS.map((path) => (
-            <li>
-              <h3>{path.title}</h3>
-              <p>{path.description}</p>
-              <ol class="stops">
-                {path.tracks.map((id) => (
-                  <li data-track={idsIn(id).join(' ')}>
-                    <a href={trackHref(id)}>{LEARN_TRACKS[id].title}</a>
-                    <span class="read">
-                      {count(id)} {count(id) === 1 ? 'lesson' : 'lessons'}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </li>
-          ))
-        }
+        {LEARNING_PATHS.map((path) => (
+          <li>
+            <h3>{path.title}</h3>
+            <p>{path.description}</p>
+            <ol class="stops">
+              {path.tracks.map((id) => (
+                <li data-track={idsIn(id).join(' ')}>
+                  <a href={trackHref(id)}>{LEARN_TRACKS[id].title}</a>
+                  <span class="read">
+                    {count(id)} {count(id) === 1 ? 'lesson' : 'lessons'}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </li>
+        ))}
       </ul>
     </section>
 
     <section class="section">
       <h2>All tracks</h2>
       <ul class="rows">
-        {
-          LEARN_TRACK_IDS.map((id) => (
-            <li>
-              <h3 class="title">
-                <a href={trackHref(id)}>{LEARN_TRACKS[id].title}</a>
-              </h3>
-              <p>{LEARN_TRACKS[id].description}</p>
-              <p class="aside">
-                {count(id)} {count(id) === 1 ? 'lesson' : 'lessons'}
-                <br />
-                {LEVEL_LABELS[LEARN_TRACKS[id].level]}
-              </p>
-            </li>
-          ))
-        }
+        {LEARN_TRACK_IDS.map((id) => (
+          <li>
+            <h3 class="title">
+              <a href={trackHref(id)}>{LEARN_TRACKS[id].title}</a>
+            </h3>
+            <p>{LEARN_TRACKS[id].description}</p>
+            <p class="aside">
+              {count(id)} {count(id) === 1 ? 'lesson' : 'lessons'}
+              <br />
+              {LEVEL_LABELS[LEARN_TRACKS[id].level]}
+            </p>
+          </li>
+        ))}
       </ul>
     </section>
 
@@ -75,12 +71,19 @@ const count = (track: string) => idsIn(track).length;
       <h2>Practise</h2>
       <ul class="rows">
         <li>
-          <h3 class="title"><a href="/learn/playground/">Simulators</a></h3>
+          <h3 class="title">
+            <a href="/learn/playground/">Simulators</a>
+          </h3>
           <p>Break a cache, a queue, a hash ring and a rate limiter in the browser, and see what happens.</p>
         </li>
         <li>
-          <h3 class="title"><a href="/learn/interview-map/">Interview map</a></h3>
-          <p>{TOTAL_MIND_MAP_CONCEPTS} backend interview questions with answers and common traps. You can hide the answers and test yourself.</p>
+          <h3 class="title">
+            <a href="/learn/interview-map/">Interview map</a>
+          </h3>
+          <p>
+            {TOTAL_MIND_MAP_CONCEPTS} backend interview questions with answers and common traps. You can hide the
+            answers and test yourself.
+          </p>
         </li>
       </ul>
     </section>

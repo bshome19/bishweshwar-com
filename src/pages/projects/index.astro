@@ -9,7 +9,10 @@ const featured = projects.find((p) => p.data.featured);
 const others = projects.filter((p) => p !== featured);
 ---
 
-<BaseLayout title="Projects" description="Projects by Bishweshwar Shome: RateShield, a quantum-inspired knapsack solver, a terminal game in Rust and Go web services.">
+<BaseLayout
+  title="Projects"
+  description="Projects by Bishweshwar Shome: RateShield, a quantum-inspired knapsack solver, a terminal game in Rust and Go web services."
+>
   <div class="container page">
     <header class="page-header">
       <h1>Projects</h1>
@@ -20,21 +23,19 @@ const others = projects.filter((p) => p !== featured);
     </header>
     {featured && <Feature project={featured} />}
     <ul class="rows others">
-      {
-        others.map((project) => (
-          <li>
-            <h2 class="title">
-              <a href={projectHref(project)}>{project.data.title}</a>
-            </h2>
-            <p>{project.data.description}</p>
-            <p class="aside">
-              {project.data.technologies.slice(0, 3).join(', ')}
-              {project.data.status === 'active' && <br />}
-              {project.data.status === 'active' && 'In development'}
-            </p>
-          </li>
-        ))
-      }
+      {others.map((project) => (
+        <li>
+          <h2 class="title">
+            <a href={projectHref(project)}>{project.data.title}</a>
+          </h2>
+          <p>{project.data.description}</p>
+          <p class="aside">
+            {project.data.technologies.slice(0, 3).join(', ')}
+            {project.data.status === 'active' && <br />}
+            {project.data.status === 'active' && 'In development'}
+          </p>
+        </li>
+      ))}
     </ul>
   </div>
 </BaseLayout>

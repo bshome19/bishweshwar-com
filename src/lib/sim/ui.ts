@@ -52,7 +52,10 @@ export const integer = (value: number) => Math.round(value).toLocaleString('en-U
 export const percent = (value: number, digits = 0) => `${(value * 100).toFixed(digits)}%`;
 
 /** Rows of labelled horizontal bars. `share` is the length of the bar from 0 to 1. */
-export function drawBars(target: HTMLElement, rows: { label: string; share: number; text: string; mark?: string }[]): void {
+export function drawBars(
+  target: HTMLElement,
+  rows: { label: string; share: number; text: string; mark?: string }[]
+): void {
   target.replaceChildren(
     ...rows.map(({ label, share, text, mark = 'redis' }) => {
       const row = document.createElement('div');
@@ -71,6 +74,6 @@ export function drawBars(target: HTMLElement, rows: { label: string; share: numb
       value.textContent = text;
       row.append(name, track, value);
       return row;
-    }),
+    })
   );
 }

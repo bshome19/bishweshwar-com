@@ -17,7 +17,7 @@ const items = [
       href: `/learn/interview-map/?concept=${encodeURIComponent(node.id)}`,
       where: 'Interview map',
       words: `${pillar.title} ${node.question}`,
-    })),
+    }))
   ),
 ];
 ---
@@ -29,7 +29,6 @@ const items = [
   <ul id="learn-search-results"></ul>
 </search>
 <script is:inline type="application/json" id="learn-search-data" set:html={jsonForScript(items)} />
-
 <script>
   import { searchItems, type SearchItem } from '../../lib/search';
 
@@ -52,7 +51,7 @@ const items = [
         place.textContent = where;
         row.append(link, place);
         return row;
-      }),
+      })
     );
     if (!query) count.textContent = '';
     else if (matches.length === 0) count.textContent = `Nothing matches “${query}”. Try a shorter word.`;

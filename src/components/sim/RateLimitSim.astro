@@ -13,9 +13,7 @@ const names = {
 ---
 
 <Sim sim="rate-limiter" level={level}>
-  <Fragment slot="intro">
-    Four algorithms get the same requests over four seconds. Each mark is one request.
-  </Fragment>
+  <Fragment slot="intro">Four algorithms get the same requests over four seconds. Each mark is one request.</Fragment>
   <Fragment slot="controls">
     <Range id="rl-limit" name="limit" label="Limit" min={4} max={20} value={10} unit=" a second" />
     <Choice
@@ -29,18 +27,23 @@ const names = {
       }}
     />
   </Fragment>
-  <ul class="legend"><li><i></i>Allowed</li><li><i class="denied"></i>Denied</li></ul>
+  <ul class="legend">
+    <li>
+      <i></i>Allowed
+    </li>
+    <li>
+      <i class="denied"></i>Denied
+    </li>
+  </ul>
   <div class="lanes">
-    {
-      Object.entries(names).map(([id, name]) => (
-        <div>
-          <p>
-            <strong>{name}</strong> <span class="muted" data-out={`${id}-text`} />
-          </p>
-          <svg viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true" data-out={id} />
-        </div>
-      ))
-    }
+    {Object.entries(names).map(([id, name]) => (
+      <div>
+        <p>
+          <strong>{name}</strong> <span class="muted" data-out={`${id}-text`} />
+        </p>
+        <svg viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true" data-out={id} />
+      </div>
+    ))}
   </div>
   <p class="sim-note" data-out="note" aria-live="polite"></p>
 </Sim>
@@ -90,7 +93,7 @@ const names = {
       sim.part<SVGSVGElement>(algorithm).replaceChildren(...grid, ...marks);
       sim.out(
         `${algorithm}-text`,
-        `allows ${allowed.length} of ${arrivals.length}, at most ${worstWindow(allowed, 1000)} in any one second`,
+        `allows ${allowed.length} of ${arrivals.length}, at most ${worstWindow(allowed, 1000)} in any one second`
       );
     }
     sim.out('note', NOTES[v.pattern!]!);

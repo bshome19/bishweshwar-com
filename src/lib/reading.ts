@@ -57,7 +57,7 @@ function trackContents(): void {
       queued = true;
       requestAnimationFrame(update);
     },
-    { passive: true },
+    { passive: true }
   );
   update();
 }

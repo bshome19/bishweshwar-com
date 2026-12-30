@@ -12,13 +12,9 @@ interface GlossaryOptions {
 export function createGlossary({ modal, grid, search, openButton, closeButton }: GlossaryOptions) {
   const render = (): void => {
     const term = search.value.trim().toLowerCase();
-    const matches = INTERVIEW_GLOSSARY.filter((g) =>
-      `${g.term} ${g.full} ${g.desc}`.toLowerCase().includes(term)
-    );
+    const matches = INTERVIEW_GLOSSARY.filter((g) => `${g.term} ${g.full} ${g.desc}`.toLowerCase().includes(term));
     if (matches.length === 0) {
-      grid.replaceChildren(
-        createEl('div', 'mm-glossary-empty', 'Nothing matches. Try a shorter word.')
-      );
+      grid.replaceChildren(createEl('div', 'mm-glossary-empty', 'Nothing matches. Try a shorter word.'));
       return;
     }
     grid.replaceChildren(
