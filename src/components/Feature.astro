@@ -1,0 +1,105 @@
+---
+import { projectHref, type Project } from '../lib/content';
+
+interface Props {
+  project: Project;
+  level?: 2 | 3;
+}
+
+const { project, level = 2 } = Astro.props;
+const Heading = level === 2 ? 'h2' : 'h3';
+const { title, description, technologies, facts, github } = project.data;
+---
+
+<article class="feature">
+  <div>
+    <Heading><a class="name" href={projectHref(project)}>{title}</a></Heading>
+    <p class="summary">{description}</p>
+    <p class="tech">{technologies.join(', ')}</p>
+    <p class="actions">
+      <a class="btn" href={projectHref(project)}>How it works</a>
+      {github && <a class="btn" href={github}>Source code</a>}
+    </p>
+  </div>
+  {
+    facts.length > 0 && (
+      <ul class="facts">
+        {facts.map((fact) => (
+          <li>{fact}</li>
+        ))}
+      </ul>
+    )
+  }
+</article>
+
+<style>
+  .feature {
+    display: grid;
+    gap: 1.75rem 3.5rem;
+    padding: clamp(1.4rem, 4vw, 2.75rem);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .name {
+    font-size: clamp(2rem, 1.5rem + 2vw, 2.9rem);
+    font-stretch: 88%;
+    color: var(--text-primary);
+    text-decoration: none;
+  }
+
+  .name:hover {
+    color: var(--accent-primary);
+  }
+
+  .summary {
+    margin-top: 0.6rem;
+    font-size: 1.2rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+  }
+
+  .tech {
+    margin-top: 0.6rem;
+    color: var(--text-muted);
+  }
+
+  .actions {
+    margin-top: 1.5rem;
+  }
+
+  .facts {
+    list-style: none;
+    align-self: center;
+    color: var(--text-secondary);
+  }
+
+  .facts li {
+    position: relative;
+    padding: 0.75rem 0 0.75rem 1.25rem;
+  }
+
+  .facts li + li {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  /* The request mark from the failover demo. */
+  .facts li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.95rem;
+    width: 3px;
+    height: 1rem;
+    border-radius: var(--radius-full);
+    background: var(--mark-redis);
+  }
+
+  @media (min-width: 56rem) {
+    .feature {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+</style>

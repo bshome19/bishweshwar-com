@@ -36,8 +36,12 @@
   --radius-md: 6px;
   --radius-lg: 10px;
   --radius-full: 999px;
-  --transition-fast: 0.15s ease;
-  --transition-normal: 0.25s ease;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 160ms var(--ease);
+  --transition-normal: 280ms var(--ease);
+  --shadow-sm: 0 1px 2px rgb(27 31 75 / 0.06), 0 2px 8px rgb(27 31 75 / 0.05);
+  --header-h: 4rem;
+  --section-gap: clamp(3.5rem, 8vw, 6rem);
   --page: 70rem;
   --measure: 42rem;
   --gutter: clamp(1.1rem, 4vw, 2.5rem);
@@ -71,6 +75,7 @@
   --mark-memory: #c47f1a;
   --mark-denied: #e0506c;
   --shadow-lg: 0 16px 40px rgb(5 6 20 / 0.5);
+  --shadow-sm: 0 1px 2px rgb(5 6 20 / 0.3), 0 2px 8px rgb(5 6 20 / 0.25);
 }
 
 *,
@@ -91,7 +96,7 @@ html {
   line-height: 1.55;
   color: var(--text-primary);
   background: var(--bg-base);
-  scroll-padding-top: 1.5rem;
+  scroll-padding-top: calc(var(--header-h) + 1rem);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -145,6 +150,27 @@ h4 {
   line-height: 1.15;
   font-weight: 650;
   text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+/* One set of timings for everything that answers a pointer or the keyboard. */
+a,
+button,
+summary,
+input,
+select,
+.btn {
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    text-decoration-color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 h1 {
@@ -214,7 +240,7 @@ textarea {
 }
 
 .section {
-  margin-top: clamp(3rem, 7vw, 5rem);
+  margin-top: var(--section-gap);
 }
 
 .section > h2 {
@@ -260,6 +286,14 @@ textarea {
 .btn:hover {
   border-color: var(--accent-primary);
   color: var(--accent-primary);
+  text-decoration: none;
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.btn:active {
+  box-shadow: none;
+  transform: translateY(1px);
 }
 
 .btn-primary,
@@ -276,6 +310,8 @@ textarea {
 .btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 .actions {
@@ -294,14 +330,29 @@ textarea {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.2rem 2rem;
-  padding: 1.1rem 0;
+  gap: 0.3rem 2rem;
+  padding: 1.35rem 0;
   border-bottom: 1px solid var(--border-subtle);
+  transition:
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.rows > li::before {
+  content: '';
+  position: absolute;
+  inset-block: 1.35rem;
+  left: -0.75rem;
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: var(--accent-primary);
+  transform: scaleY(0);
+  transition: transform var(--transition-normal);
 }
 
 .rows .title {
-  font-size: 1.2rem;
-  font-weight: 600;
+  font-size: 1.28rem;
+  font-weight: 650;
   line-height: 1.3;
 }
 
@@ -316,11 +367,21 @@ textarea {
   inset: 0;
 }
 
-.rows > li:has(.title a:hover) {
+.rows > li:has(.title a:hover),
+.rows > li:has(.title a:focus-visible) {
   background: var(--bg-surface-hover);
   box-shadow:
     -0.75rem 0 var(--bg-surface-hover),
     0.75rem 0 var(--bg-surface-hover);
+}
+
+.rows > li:has(.title a:hover)::before,
+.rows > li:has(.title a:focus-visible)::before {
+  transform: scaleY(1);
+}
+
+.rows > li:has(.title a:hover) .title a {
+  color: var(--accent-primary);
 }
 
 .rows p {
@@ -373,7 +434,13 @@ pre {
   overflow-x: auto;
   font-size: 0.82rem;
   line-height: 1.55;
-  background: var(--bg-code);
+  /* Shadows at the edges show that there is more code to scroll to. */
+  background:
+    linear-gradient(90deg, var(--bg-code) 40%, transparent) left / 3rem 100% no-repeat local,
+    linear-gradient(270deg, var(--bg-code) 40%, transparent) right / 3rem 100% no-repeat local,
+    radial-gradient(farthest-side at left, var(--border-default), transparent) left / 0.9rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at right, var(--border-default), transparent) right / 0.9rem 100% no-repeat scroll,
+    var(--bg-code);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   tab-size: 4;
@@ -383,6 +450,47 @@ pre code {
   padding: 0;
   background: none;
   font-size: inherit;
+}
+
+.code-block {
+  position: relative;
+}
+
+.code-block pre {
+  margin: 0;
+}
+
+.code-copy {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  min-height: 2rem;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* With a mouse the button waits until it is wanted. Touch screens always show it. */
+@media (hover: hover) {
+  .code-copy {
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+  }
+
+  .code-block:hover .code-copy,
+  .code-copy:focus-visible {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .code-block pre {
+    padding-top: 2.8rem;
+  }
 }
 
 .astro-code,
@@ -519,6 +627,7 @@ th {
   .site-header,
   .site-footer,
   .skip-link,
+  .code-copy,
   .no-print {
     display: none !important;
   }

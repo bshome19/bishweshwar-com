@@ -4,16 +4,19 @@ import { labHref, type Lab } from '../lib/content';
 
 interface Props {
   labs: Lab[];
+  level?: 2 | 3;
 }
+
+const Heading = Astro.props.level === 3 ? 'h3' : 'h2';
 ---
 
 <ul class="rows">
   {
     Astro.props.labs.map((lab) => (
       <li>
-        <h2 class="title">
+        <Heading class="title">
           <a href={labHref(lab)}>{lab.data.title}</a>
-        </h2>
+        </Heading>
         <p>{lab.data.description}</p>
         <p class="aside">
           {LAB_CATEGORIES[lab.data.category].title}

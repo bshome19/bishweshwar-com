@@ -50,7 +50,15 @@ const path = Astro.url.pathname;
   document.getElementById('theme-button')!.addEventListener('click', () => {
     const root = document.documentElement;
     const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    root.dataset.theme = theme;
+    const apply = () => {
+      root.dataset.theme = theme;
+    };
+    // Cross-fade where the browser can, unless the reader asked for less motion.
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.startViewTransition(apply);
+    } else {
+      apply();
+    }
     try {
       localStorage.setItem('theme', theme);
     } catch {
@@ -61,8 +69,32 @@ const path = Astro.url.pathname;
 
 <style>
   .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
     border-bottom: 1px solid var(--border-subtle);
     background: var(--bg-header);
+    view-transition-name: site-header;
+  }
+
+  /* Where supported, the hairline and shadow appear once the page has moved. */
+  @supports (animation-timeline: scroll()) {
+    .site-header {
+      animation: lift linear both;
+      animation-timeline: scroll();
+      animation-range: 0 3rem;
+    }
+  }
+
+  @keyframes lift {
+    from {
+      border-bottom-color: transparent;
+      box-shadow: none;
+    }
+    to {
+      border-bottom-color: var(--border-subtle);
+      box-shadow: var(--shadow-sm);
+    }
   }
 
   .bar {
@@ -144,6 +176,16 @@ const path = Astro.url.pathname;
     nav {
       width: 100%;
       padding-bottom: 1rem;
+    }
+
+    /* Without the script the menu stays open, and a tall sticky header would cover the page. */
+    .site-header:not(:has(nav.collapsible)) {
+      position: static;
+    }
+
+    .site-header {
+      max-height: 100dvh;
+      overflow-y: auto;
     }
 
     nav.collapsible:not(.open) {

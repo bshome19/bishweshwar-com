@@ -1,9 +1,12 @@
 ---
 import LabRows from '../../components/LabRows.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getLabs } from '../../lib/content';
+import { LAB_CATEGORIES } from '../../data/labs';
+import { getLabs, labHref } from '../../lib/content';
 
 const labs = await getLabs();
+const runnable = labs.filter((lab) => lab.data.simulator);
+const others = labs.filter((lab) => !lab.data.simulator);
 ---
 
 <BaseLayout title="Labs" description="Experiments in Go concurrency, failover, quantum-inspired search, Rust, AI test generation and cryptography.">
@@ -14,6 +17,86 @@ const labs = await getLabs();
         Experiments I ran to find out how something works. Three of them you can run yourself, in the browser.
       </p>
     </header>
-    <LabRows {labs} />
+    <section aria-labelledby="run-title">
+      <h2 id="run-title" class="group">Run in your browser</h2>
+      <ul class="tiles">
+        {
+          runnable.map((lab) => (
+            <li>
+              <h3>
+                <a href={labHref(lab)}>{lab.data.title}</a>
+              </h3>
+              <p>{lab.data.description}</p>
+              <p class="kind">{LAB_CATEGORIES[lab.data.category].title}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+    <section class="section" aria-labelledby="read-title">
+      <h2 id="read-title" class="group">Write-ups</h2>
+      <LabRows labs={others} level={3} />
+    </section>
   </div>
 </BaseLayout>
+
+<style>
+  .group {
+    margin-bottom: 1.25rem;
+  }
+
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: 1.25rem;
+    list-style: none;
+  }
+
+  .tiles li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1.5rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    transition:
+      transform var(--transition-normal),
+      border-color var(--transition-fast);
+  }
+
+  .tiles li:hover {
+    border-color: var(--accent-primary);
+    transform: translateY(-3px);
+  }
+
+  .tiles a {
+    color: var(--text-primary);
+    text-decoration: none;
+  }
+
+  .tiles a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-lg);
+  }
+
+  .tiles li:has(a:focus-visible) {
+    outline: 3px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+
+  .tiles p {
+    color: var(--text-secondary);
+  }
+
+  .tiles .kind {
+    margin-top: auto;
+    padding-top: 0.6rem;
+    font-size: 0.95rem;
+    color: var(--text-muted);
+  }
+</style>

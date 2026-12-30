@@ -1,9 +1,12 @@
 ---
+import Feature from '../../components/Feature.astro';
 import { SITE } from '../../data/site';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getProjects, projectHref } from '../../lib/content';
 
 const projects = await getProjects();
+const featured = projects.find((p) => p.data.featured);
+const others = projects.filter((p) => p !== featured);
 ---
 
 <BaseLayout title="Projects" description="Projects by Bishweshwar Shome: RateShield, a quantum-inspired knapsack solver, a terminal game in Rust and Go web services.">
@@ -15,9 +18,10 @@ const projects = await getProjects();
         <a href={SITE.social.github}>GitHub</a>.
       </p>
     </header>
-    <ul class="rows">
+    {featured && <Feature project={featured} />}
+    <ul class="rows others">
       {
-        projects.map((project) => (
+        others.map((project) => (
           <li>
             <h2 class="title">
               <a href={projectHref(project)}>{project.data.title}</a>
@@ -34,3 +38,9 @@ const projects = await getProjects();
     </ul>
   </div>
 </BaseLayout>
+
+<style>
+  .others {
+    margin-top: 2.5rem;
+  }
+</style>
