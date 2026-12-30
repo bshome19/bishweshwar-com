@@ -1,5 +1,6 @@
 ---
 import FailoverDemo from '../components/sim/FailoverDemo.astro';
+import Feature from '../components/Feature.astro';
 import PostRows from '../components/PostRows.astro';
 import { JOBS } from '../data/resume';
 import { SIMULATOR_IDS } from '../data/simulators';
@@ -9,7 +10,8 @@ import '../styles/sim.css';
 import { getLessons, getPosts, getProjects, projectHref } from '../lib/content';
 
 const [projects, posts, lessons] = await Promise.all([getProjects(), getPosts(), getLessons()]);
-const others = projects.filter((p) => p.id !== 'rateshield');
+const featured = projects.find((p) => p.data.featured);
+const others = projects.filter((p) => p !== featured);
 ---
 
 <BaseLayout>
@@ -41,14 +43,8 @@ const others = projects.filter((p) => p.id !== 'rateshield');
 
     <section class="section">
       <h2>Projects</h2>
-      <div class="flagship">
-        <h3><a href="/projects/rateshield/">RateShield</a></h3>
-        <p>
-          Rate limiting for Go services that keeps working when Redis goes down. Four algorithms, middleware for five
-          frameworks, no dependencies in the core module, and about 60 ns a check across many keys.
-        </p>
-      </div>
-      <ul class="rows">
+      {featured && <Feature project={featured} level={3} />}
+      <ul class="rows others">
         {
           others.map((project) => (
             <li>
@@ -98,6 +94,7 @@ const others = projects.filter((p) => p.id !== 'rateshield');
       <p class="actions more">
         <a class="btn" href="/learn/">Browse the lessons</a>
         <a class="btn" href="/learn/playground/">Try the simulators</a>
+        <a class="btn" href="/learn/interview-map/">Open the interview map</a>
       </p>
     </section>
   </div>
@@ -105,17 +102,18 @@ const others = projects.filter((p) => p.id !== 'rateshield');
 
 <style>
   .home {
-    padding-block: clamp(2rem, 5vw, 4rem) 2rem;
+    padding-block: clamp(2.5rem, 7vw, 6rem) 2rem;
   }
 
   .hero {
     display: grid;
-    gap: 1.5rem 4rem;
+    gap: clamp(1.5rem, 3vw, 2.25rem) 4rem;
   }
 
   .hero h1 {
-    font-size: clamp(2.2rem, 1.2rem + 4vw, 4.1rem);
-    line-height: 1.04;
+    font-size: clamp(2.3rem, 1.1rem + 4.8vw, 4.6rem);
+    line-height: 1.02;
+    letter-spacing: -0.022em;
     max-width: 17em;
   }
 
@@ -125,13 +123,14 @@ const others = projects.filter((p) => p.id !== 'rateshield');
   }
 
   .demo {
-    margin-top: clamp(2rem, 5vw, 3.5rem);
+    margin-top: clamp(2.5rem, 6vw, 4.5rem);
     padding: clamp(1.2rem, 3.5vw, 2.25rem);
     display: grid;
     gap: 1.5rem;
     background: var(--bg-surface);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
   }
 
   .demo-text p {
@@ -140,20 +139,8 @@ const others = projects.filter((p) => p.id !== 'rateshield');
     color: var(--text-secondary);
   }
 
-  .flagship {
-    margin-bottom: 1.75rem;
-    max-width: 46rem;
-  }
-
-  .flagship h3 {
-    font-size: clamp(1.8rem, 1.4rem + 1.5vw, 2.5rem);
-    font-stretch: 88%;
-  }
-
-  .flagship p {
-    margin-top: 0.4rem;
-    font-size: 1.15rem;
-    color: var(--text-secondary);
+  .others {
+    margin-top: 2rem;
   }
 
   .more {

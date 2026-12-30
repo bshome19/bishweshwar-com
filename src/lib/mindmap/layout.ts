@@ -41,7 +41,7 @@ export const MAX_ZOOM = 1.8;
 
 const HUB_W = 220;
 const PILLAR_W = 228;
-const LEAF_W = 248;
+const LEAF_W = 304;
 const LEAF_ROW_H = 38;
 const PILLAR_GAP = 32;
 const HUB_TO_PILLAR_X = 110;
@@ -49,6 +49,8 @@ const PILLAR_TO_LEAF_X = 242;
 const COLLAPSED_BLOCK_H = 58;
 const FIT_PADDING = 20;
 const FIT_NODE_HALF_H = 34;
+/** Below this scale the topic titles are too small to read. */
+const READABLE_ZOOM = 0.75;
 
 export function buildBezierEdgePath(edge: LayoutEdge): string {
   const midX = (edge.x1 + edge.x2) / 2;
@@ -153,13 +155,7 @@ export function computeMindMapLayout(
   return { layoutNodes, layoutEdges };
 }
 
-export function computeFitTransform(
-  layoutNodes: LayoutNode[],
-  viewportWidth: number,
-  viewportHeight: number
-): ViewportTransform | null {
-  if (layoutNodes.length === 0 || viewportWidth === 0 || viewportHeight === 0) return null;
-
+function boundsOf(layoutNodes: LayoutNode[]) {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -172,17 +168,59 @@ export function computeFitTransform(
     maxY = Math.max(maxY, node.y + FIT_NODE_HALF_H);
   }
 
-  const contentW = Math.max(1, maxX - minX);
-  const contentH = Math.max(1, maxY - minY);
-  const scaleX = (viewportWidth - FIT_PADDING * 2) / contentW;
-  const scaleY = (viewportHeight - FIT_PADDING * 2) / contentH;
-  const zoom = Math.min(1.05, Math.max(MIN_ZOOM, Math.min(scaleX, scaleY)));
+  return { minX, minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) };
+}
 
+/** Puts the middle of the map in the middle of the viewport at the given scale. */
+function centred(
+  { minX, minY, width, height }: ReturnType<typeof boundsOf>,
+  viewportWidth: number,
+  viewportHeight: number,
+  zoom: number
+): ViewportTransform {
   return {
     zoom,
-    panX: (viewportWidth - contentW * zoom) / 2 - minX * zoom,
-    panY: (viewportHeight - contentH * zoom) / 2 - minY * zoom,
+    panX: (viewportWidth - width * zoom) / 2 - minX * zoom,
+    panY: (viewportHeight - height * zoom) / 2 - minY * zoom,
   };
+}
+
+/** The whole map on screen, however small that makes it. */
+export function computeFitTransform(
+  layoutNodes: LayoutNode[],
+  viewportWidth: number,
+  viewportHeight: number
+): ViewportTransform | null {
+  if (layoutNodes.length === 0 || viewportWidth === 0 || viewportHeight === 0) return null;
+
+  const bounds = boundsOf(layoutNodes);
+  const scaleX = (viewportWidth - FIT_PADDING * 2) / bounds.width;
+  const scaleY = (viewportHeight - FIT_PADDING * 2) / bounds.height;
+  const zoom = Math.min(1.05, Math.max(MIN_ZOOM, Math.min(scaleX, scaleY)));
+  return centred(bounds, viewportWidth, viewportHeight, zoom);
+}
+
+/**
+ * The view to start from: the whole map if it stays readable. Otherwise it fills the width, as far as
+ * that stays readable, and the rest is a drag away.
+ */
+export function computeReadableTransform(
+  layoutNodes: LayoutNode[],
+  viewportWidth: number,
+  viewportHeight: number
+): ViewportTransform | null {
+  const fit = computeFitTransform(layoutNodes, viewportWidth, viewportHeight);
+  if (!fit || fit.zoom >= READABLE_ZOOM) return fit;
+  const bounds = boundsOf(layoutNodes);
+  const widthZoom = Math.min(1.05, (viewportWidth - FIT_PADDING * 2) / bounds.width);
+  return centred(bounds, viewportWidth, viewportHeight, Math.max(READABLE_ZOOM, widthZoom));
+}
+
+/** Changes the scale while the point (x, y) of the viewport stays where it is. */
+export function zoomAbout(view: ViewportTransform, x: number, y: number, zoom: number): ViewportTransform {
+  const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+  const ratio = next / view.zoom;
+  return { zoom: next, panX: x - (x - view.panX) * ratio, panY: y - (y - view.panY) * ratio };
 }
 
 export function computeCenterTransform(

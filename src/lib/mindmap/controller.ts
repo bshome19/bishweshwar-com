@@ -5,16 +5,16 @@ import {
   type MindMapPillarId,
 } from '../../data/interviewMindMap';
 import {
-  MAX_ZOOM,
-  MIN_ZOOM,
   buildBezierEdgePath,
   computeCenterTransform,
   computeFitTransform,
   computeMindMapLayout,
+  computeReadableTransform,
   type EnrichedConcept,
   type LayoutNode,
   type PillarState,
 } from './layout';
+import { createMapViewport } from './viewport';
 
 function appendFormattedCodeText(container: HTMLElement, text: string): void {
   const pattern = /`([^`]+)`/g;
@@ -166,9 +166,6 @@ export function initInterviewMindMap(): void {
   const searchMatchIds = new Set<string>();
   let resetConfirmTimer: ReturnType<typeof setTimeout> | null = null;
 
-  let panX = 0;
-  let panY = 0;
-  let zoom = 0.85;
   let lastLayoutNodes: LayoutNode[] = [];
 
   /** While a panel is open, keeps keyboard and screen reader focus out of the page behind it. */
@@ -202,29 +199,26 @@ export function initInterviewMindMap(): void {
     progressFillEl.style.width = `${pct}%`;
   };
 
-  const applyTransform = (): void => {
-    worldEl.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
-    zoomPctEl.textContent = `${Math.round(zoom * 100)}%`;
-  };
+  const view = createMapViewport({
+    viewport: viewportEl,
+    world: worldEl,
+    zoomLabel: zoomPctEl,
+    onShow: () => showReadable(),
+  });
 
   const fitToScreen = (): void => {
     const rect = viewportEl.getBoundingClientRect();
-    const transform = computeFitTransform(lastLayoutNodes, rect.width, rect.height);
-    if (!transform) return;
-    zoom = transform.zoom;
-    panX = transform.panX;
-    panY = transform.panY;
-    applyTransform();
+    view.set(computeFitTransform(lastLayoutNodes, rect.width, rect.height));
+  };
+
+  const showReadable = (): void => {
+    const rect = viewportEl.getBoundingClientRect();
+    view.set(computeReadableTransform(lastLayoutNodes, rect.width, rect.height));
   };
 
   const centerOnNodeId = (id: string): void => {
     const rect = viewportEl.getBoundingClientRect();
-    const transform = computeCenterTransform(lastLayoutNodes, id, rect.width, rect.height, zoom);
-    if (!transform) return;
-    zoom = transform.zoom;
-    panX = transform.panX;
-    panY = transform.panY;
-    applyTransform();
+    view.set(computeCenterTransform(lastLayoutNodes, id, rect.width, rect.height, view.get().zoom));
   };
 
   const renderDrawerContent = (): void => {
@@ -478,7 +472,6 @@ export function initInterviewMindMap(): void {
     }
 
     redraw(nodesLayerEl, nodesFragment);
-    applyTransform();
     updateMasteryUI();
   };
 
@@ -512,7 +505,7 @@ export function initInterviewMindMap(): void {
         }
         renderPillarPills();
         renderMindMap();
-        fitToScreen();
+        showReadable();
       });
       fragment.appendChild(btn);
     }
@@ -666,76 +659,21 @@ export function initInterviewMindMap(): void {
     }
   });
 
-  // Pan, Zoom & Touch Events
-  let isDragging = false;
-  let dragStartX = 0;
-  let dragStartY = 0;
-
-  viewportEl.addEventListener('pointerdown', (e) => {
-    const target = e.target as HTMLElement | null;
-    if (!e.isPrimary || target?.closest('.mm-node, .mm-zoom-controls')) return;
-    isDragging = true;
-    viewportEl.setPointerCapture(e.pointerId);
-    viewportEl.classList.add('dragging');
-    dragStartX = e.clientX - panX;
-    dragStartY = e.clientY - panY;
-  });
-
-  viewportEl.addEventListener('pointermove', (e) => {
-    if (!isDragging) return;
-    panX = e.clientX - dragStartX;
-    panY = e.clientY - dragStartY;
-    applyTransform();
-  });
-
-  const stopDragging = (): void => {
-    isDragging = false;
-    viewportEl.classList.remove('dragging');
-  };
-  viewportEl.addEventListener('pointerup', stopDragging);
-  viewportEl.addEventListener('pointercancel', stopDragging);
-
-  viewportEl.addEventListener(
-    'wheel',
-    (e) => {
-      // A plain scroll moves the page. A pinch on a trackpad arrives as ctrl + wheel.
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      const rect = viewportEl.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const factor = e.deltaY < 0 ? 1.1 : 0.9;
-      const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
-      const ratio = nextZoom / zoom;
-      panX = mx - (mx - panX) * ratio;
-      panY = my - (my - panY) * ratio;
-      zoom = nextZoom;
-      applyTransform();
-    },
-    { passive: false }
-  );
-
-  zoomInBtn.addEventListener('click', () => {
-    zoom = Math.min(MAX_ZOOM, zoom * 1.15);
-    applyTransform();
-  });
-  zoomOutBtn.addEventListener('click', () => {
-    zoom = Math.max(MIN_ZOOM, zoom * 0.85);
-    applyTransform();
-  });
+  zoomInBtn.addEventListener('click', () => view.zoomBy(1.15));
+  zoomOutBtn.addEventListener('click', () => view.zoomBy(0.85));
   fitBtn.addEventListener('click', fitToScreen);
   resetViewBtn.addEventListener('click', () => {
     activeFilter = 'all';
     for (const p of pillars) p.expanded = true;
     renderPillarPills();
     renderMindMap();
-    fitToScreen();
+    showReadable();
   });
 
   expandAllBtn.addEventListener('click', () => {
     for (const p of pillars) p.expanded = true;
     renderMindMap();
-    fitToScreen();
+    showReadable();
   });
   collapseAllBtn.addEventListener('click', () => {
     for (const p of pillars) p.expanded = false;
@@ -791,8 +729,6 @@ export function initInterviewMindMap(): void {
     }
   });
 
-  window.addEventListener('resize', fitToScreen);
-
   // The outline replaces the map on small screens
   root.querySelectorAll<HTMLAnchorElement>('.mm-outline [data-concept]').forEach((link) => {
     link.addEventListener('click', (e) => {
@@ -803,7 +739,7 @@ export function initInterviewMindMap(): void {
 
   renderPillarPills();
   renderMindMap();
-  fitToScreen();
+  showReadable();
 
   // Deep-link support from /learn/ search (?concept=<id>)
   const params = new URLSearchParams(window.location.search);

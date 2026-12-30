@@ -37,6 +37,7 @@ const Heading = Astro.props.level === 2 ? 'h2' : 'h3';
   }
 
   .jobs > li {
+    position: relative;
     display: grid;
     gap: 0.2rem 2.5rem;
     padding-block: 1.4rem;
@@ -44,8 +45,20 @@ const Heading = Astro.props.level === 2 ? 'h2' : 'h3';
     break-inside: avoid;
   }
 
+  /* A request mark at the start of each role. */
+  .jobs > li::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 0;
+    width: 2.5rem;
+    height: 3px;
+    background: var(--accent-primary);
+  }
+
   .dates {
     color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
   }
 
   .jobs :is(h2, h3) {

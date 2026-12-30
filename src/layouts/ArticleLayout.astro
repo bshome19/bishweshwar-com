@@ -66,6 +66,20 @@ const schema = [
         )
       }
       <div class="body">
+        {
+          contents.length > 2 && (
+            <details class="contents-small">
+              <summary>On this page</summary>
+              <ul>
+                {contents.map(({ slug, text }) => (
+                  <li>
+                    <a href={`#${slug}`}>{text}</a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )
+        }
         <slot name="before" />
         <article class="prose"><slot /></article>
         <slot name="after" />
@@ -73,6 +87,12 @@ const schema = [
     </div>
   </div>
 </BaseLayout>
+
+<script>
+  import { initReading } from '../lib/reading';
+
+  initReading();
+</script>
 
 <style>
   .meta {
@@ -94,6 +114,33 @@ const schema = [
     display: none;
   }
 
+  .contents-small {
+    margin-bottom: 2rem;
+    padding: 0.2rem 1rem;
+    max-width: var(--measure);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+  }
+
+  .contents-small summary {
+    min-height: 2.75rem;
+    align-content: center;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .contents-small ul {
+    list-style: none;
+    padding-bottom: 0.6rem;
+  }
+
+  .contents-small a {
+    display: block;
+    padding-block: 0.45rem;
+    text-decoration: none;
+  }
+
   @media (min-width: 66rem) {
     .with-contents {
       display: grid;
@@ -105,8 +152,8 @@ const schema = [
       display: block;
       order: 2;
       position: sticky;
-      top: 1.5rem;
-      max-height: calc(100vh - 3rem);
+      top: calc(var(--header-h) + 1.5rem);
+      max-height: calc(100vh - var(--header-h) - 3rem);
       overflow-y: auto;
       align-self: start;
       font-size: 0.95rem;
@@ -114,7 +161,12 @@ const schema = [
     }
 
     .contents p {
+      margin-bottom: 0.5rem;
       font-weight: 600;
+    }
+
+    .contents-small {
+      display: none;
     }
 
     .contents ul {
@@ -123,9 +175,16 @@ const schema = [
 
     .contents a {
       display: block;
-      padding-block: 0.35rem;
-      color: var(--text-secondary);
+      padding: 0.35rem 0 0.35rem 0.9rem;
+      border-left: 2px solid var(--border-subtle);
+      color: var(--text-muted);
       text-decoration: none;
+    }
+
+    .contents a[aria-current] {
+      border-left-color: var(--accent-primary);
+      color: var(--text-primary);
+      font-weight: 600;
     }
 
     .contents a:hover {

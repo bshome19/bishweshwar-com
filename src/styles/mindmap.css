@@ -250,6 +250,11 @@
   display: flex;
   align-items: center;
   gap: 0.3rem;
+  padding: 0.3rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .mm-zoom-pct {
@@ -262,7 +267,10 @@
 .mm-canvas-hint {
   position: absolute;
   left: var(--gutter);
-  bottom: 3.6rem;
+  bottom: 4.3rem;
+  padding: 0.1rem 0.4rem;
+  background: var(--bg-base);
+  border-radius: var(--radius-sm);
   font-size: 0.88rem;
   color: var(--text-muted);
   pointer-events: none;
@@ -277,6 +285,7 @@
   padding: 0.45rem 0.7rem;
   font: inherit;
   line-height: 1.2;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), opacity var(--transition-fast);
   color: var(--text-primary);
   text-align: left;
   background: var(--bg-surface);
@@ -288,6 +297,7 @@
 
 .mm-shell .mm-node:hover {
   border-color: var(--pillar-color, var(--border-hover));
+  box-shadow: var(--shadow-sm);
 }
 
 .mm-shell .mm-node.selected {
