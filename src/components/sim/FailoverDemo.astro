@@ -4,23 +4,40 @@
 
 <div class="failover" data-failover>
   <div class="controls">
-    <button type="button" class="btn btn-primary" data-toggle>Take Redis down</button>
-    <button type="button" class="btn" data-pause>Pause</button>
+    <button type="button" class="btn btn-primary" data-toggle>
+      Take Redis down
+    </button>
+    <button type="button" class="btn" data-pause>
+      Pause
+    </button>
   </div>
   <div class="chart">
     <ol class="servers" aria-hidden="true">
-      {[1, 2, 3, 4].map((n) => <li>Server {n}<span data-state>via Redis</span></li>)}
+      {[1, 2, 3, 4].map((n) => (
+        <li>
+          Server {n}
+          <span data-state>via Redis</span>
+        </li>
+      ))}
     </ol>
     <canvas data-strip role="img" aria-label="Requests on four servers over the last twelve seconds"></canvas>
   </div>
   <ul class="legend">
-    <li><i></i>Allowed by Redis</li>
-    <li><i class="memory"></i>Allowed from memory</li>
-    <li><i class="denied"></i>Denied</li>
+    <li>
+      <i></i>Allowed by Redis
+    </li>
+    <li>
+      <i class="memory"></i>Allowed from memory
+    </li>
+    <li>
+      <i class="denied"></i>Denied
+    </li>
   </ul>
   <p class="status">
     <strong data-count>8 a second allowed</strong>
-    <span data-status aria-live="polite">Redis is up. All four servers count against one shared limit.</span>
+    <span data-status aria-live="polite">
+      Redis is up. All four servers count against one shared limit.
+    </span>
   </p>
 </div>
 
@@ -35,7 +52,8 @@
     if (!redisUp && open < states.length) {
       return 'Redis is down. Each failed call is answered from memory, and five failures in a row open the breaker.';
     }
-    if (!redisUp) return 'The breakers are open. Each server enforces a quarter of the limit from memory and leaves Redis alone.';
+    if (!redisUp)
+      return 'The breakers are open. Each server enforces a quarter of the limit from memory and leaves Redis alone.';
     if (states.every((s) => s === 'closed')) return 'Redis is up. All four servers count against one shared limit.';
     return 'Redis is back. After five seconds each breaker tries one request, and two good answers close it.';
   }
@@ -108,7 +126,8 @@
     function report(): void {
       sim.states.forEach((state, i) => {
         const text = { closed: 'via Redis', open: 'from memory', 'half-open': 'trying Redis' }[state];
-        if (labels[i].textContent !== text) labels[i].textContent = text;
+        const label = labels[i]!;
+        if (label.textContent !== text) label.textContent = text;
       });
       const second = Math.floor(sim.now / 1000) * 1000;
       const allowed = decisions.filter((d) => d.allowed && d.at >= second - 1000 && d.at < second).length;
@@ -155,7 +174,7 @@
     });
 
     new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+      visible = entry!.isIntersecting;
       schedule();
     }).observe(root);
     new ResizeObserver(draw).observe(canvas);

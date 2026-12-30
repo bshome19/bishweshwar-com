@@ -29,20 +29,20 @@ const trail = [
 
 <ArticleLayout {title} {description} {trail} {headings}>
   <Fragment slot="meta">
-    <p>{LEVEL_LABELS[level]}, {readingMinutes(lesson.body)} minute read</p>
-    {
-      prerequisites.length > 0 && (
-        <p>
-          Read first:{' '}
-          {prerequisites.map((l, i) => (
-            <>
-              {i > 0 && ', '}
-              <a href={lessonHref(l)}>{l.data.title}</a>
-            </>
-          ))}
-        </p>
-      )
-    }
+    <p>
+      {LEVEL_LABELS[level]}, {readingMinutes(lesson.body)} minute read
+    </p>
+    {prerequisites.length > 0 && (
+      <p>
+        Read first:{' '}
+        {prerequisites.map((l, i) => (
+          <>
+            {i > 0 && ', '}
+            <a href={lessonHref(l)}>{l.data.title}</a>
+          </>
+        ))}
+      </p>
+    )}
   </Fragment>
 
   <Content />
@@ -53,22 +53,20 @@ const trail = [
       <input type="checkbox" data-lesson={id} />
       <span>I have read this lesson</span>
     </label>
-    <p class="muted" data-storage-note hidden>Your browser blocks storage, so this will not be remembered.</p>
+    <p class="muted" data-storage-note hidden>
+      Your browser blocks storage, so this will not be remembered.
+    </p>
     <nav aria-label="Lessons">
-      {
-        next && (
-          <p>
-            Next: <a href={lessonHref(next)}>{next.data.title}</a>
-          </p>
-        )
-      }
-      {
-        previous && (
-          <p>
-            Previous: <a href={lessonHref(previous)}>{previous.data.title}</a>
-          </p>
-        )
-      }
+      {next && (
+        <p>
+          Next: <a href={lessonHref(next)}>{next.data.title}</a>
+        </p>
+      )}
+      {previous && (
+        <p>
+          Previous: <a href={lessonHref(previous)}>{previous.data.title}</a>
+        </p>
+      )}
     </nav>
   </div>
 </ArticleLayout>

@@ -31,7 +31,8 @@ export function createMapViewport({ viewport, world, zoomLabel, onShow }: Option
   let dragId: number | null = null;
 
   const pinchOf = () => {
-    const [a, b] = [...pointers.values()];
+    // Only called while two fingers are down
+    const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
     const rect = viewport.getBoundingClientRect();
     return {
       distance: Math.hypot(a.x - b.x, a.y - b.y),
@@ -97,7 +98,12 @@ export function createMapViewport({ viewport, world, zoomLabel, onShow }: Option
     const next = viewport.getBoundingClientRect();
     if (next.width === 0 || next.height === 0) return;
     if (size.width === 0 || size.height === 0) onShow();
-    else set({ ...view, panX: view.panX + (next.width - size.width) / 2, panY: view.panY + (next.height - size.height) / 2 });
+    else
+      set({
+        ...view,
+        panX: view.panX + (next.width - size.width) / 2,
+        panY: view.panY + (next.height - size.height) / 2,
+      });
     size = next;
   }).observe(viewport);
 

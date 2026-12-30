@@ -54,21 +54,19 @@ const scenarios = [
 
 <Sim sim="tradeoffs" level={level}>
   <Fragment slot="intro">Decide what you would do, then open an option to see what it costs.</Fragment>
-  {
-    scenarios.map(({ question, options }) => (
-      <div class="scenario">
-        <p>
-          <strong>{question}</strong>
-        </p>
-        {options.map(({ choice, result }) => (
-          <details>
-            <summary>{choice}</summary>
-            <p>{result}</p>
-          </details>
-        ))}
-      </div>
-    ))
-  }
+  {scenarios.map(({ question, options }) => (
+    <div class="scenario">
+      <p>
+        <strong>{question}</strong>
+      </p>
+      {options.map(({ choice, result }) => (
+        <details>
+          <summary>{choice}</summary>
+          <p>{result}</p>
+        </details>
+      ))}
+    </div>
+  ))}
 </Sim>
 
 <style>

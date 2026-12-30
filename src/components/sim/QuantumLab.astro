@@ -5,13 +5,21 @@ import Range from './Range.astro';
 ---
 
 <section class="sim" id="qubit-sim" aria-labelledby="qubit-title">
-  <h2 class="sim-title" id="qubit-title">One qubit</h2>
-  <p class="sim-intro">Turn the angle, then measure. The angle sets the odds, and each measurement gives only 0 or 1.</p>
+  <h2 class="sim-title" id="qubit-title">
+    One qubit
+  </h2>
+  <p class="sim-intro">
+    Turn the angle, then measure. The angle sets the odds, and each measurement gives only 0 or 1.
+  </p>
   <div class="sim-body split">
     <form class="sim-controls" autocomplete="off">
       <Range id="qubit-angle" name="angle" label="Angle" min={0} max={90} value={45} unit="°" />
-      <button type="button" class="btn btn-primary" id="qubit-measure">Measure 100 times</button>
-      <button type="reset" class="btn">Reset</button>
+      <button type="button" class="btn btn-primary" id="qubit-measure">
+        Measure 100 times
+      </button>
+      <button type="reset" class="btn">
+        Reset
+      </button>
     </form>
     <div class="sim-results">
       <div class="bars" data-out="odds"></div>
@@ -21,14 +29,22 @@ import Range from './Range.astro';
 </section>
 
 <section class="sim" id="knapsack-sim" aria-labelledby="knapsack-title">
-  <h2 class="sim-title" id="knapsack-title">Two ways to pack a knapsack</h2>
+  <h2 class="sim-title" id="knapsack-title">
+    Two ways to pack a knapsack
+  </h2>
   <p class="sim-intro">
     Both searches run in your browser on the same 20 random problems and may score the same number of solutions. Exact
     answers come from dynamic programming.
   </p>
   <div class="sim-body split">
     <form class="sim-controls" autocomplete="off">
-      <Choice id="ks-items" name="items" label="Items" options={{ '50': '50', '100': '100', '200': '200' }} value="100" />
+      <Choice
+        id="ks-items"
+        name="items"
+        label="Items"
+        options={{ '50': '50', '100': '100', '200': '200' }}
+        value="100"
+      />
       <Choice
         id="ks-pop"
         name="population"
@@ -43,7 +59,9 @@ import Range from './Range.astro';
         options={{ '2000': '2,000', '5000': '5,000', '10000': '10,000' }}
         value="5000"
       />
-      <button type="reset" class="btn">Reset</button>
+      <button type="reset" class="btn">
+        Reset
+      </button>
     </form>
     <div class="sim-results">
       <figure>
@@ -52,11 +70,27 @@ import Range from './Range.astro';
       </figure>
       <table>
         <thead>
-          <tr><th>Search</th><th>Average result</th><th>Closest in</th></tr>
+          <tr>
+            <th>Search</th>
+            <th>Average result</th>
+            <th>Closest in</th>
+          </tr>
         </thead>
         <tbody>
-          <tr><td><i class="key"></i>Quantum-inspired</td><td data-out="q"></td><td data-out="qWins"></td></tr>
-          <tr><td><i class="key other"></i>Classical</td><td data-out="c"></td><td data-out="cWins"></td></tr>
+          <tr>
+            <td>
+              <i class="key"></i>Quantum-inspired
+            </td>
+            <td data-out="q"></td>
+            <td data-out="qWins"></td>
+          </tr>
+          <tr>
+            <td>
+              <i class="key other"></i>Classical
+            </td>
+            <td data-out="c"></td>
+            <td data-out="cWins"></td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -75,11 +109,15 @@ import Range from './Range.astro';
       { label: 'Chance of 0', share: 1 - one, text: percent(1 - one, 1) },
       { label: 'Chance of 1', share: one, text: percent(one, 1) },
     ]);
-    sim.out('note', `The amplitudes are cos θ = ${Math.cos(angle).toFixed(3)} and sin θ = ${Math.sin(angle).toFixed(3)}. Squared, they give the odds.`);
+    sim.out(
+      'note',
+      `The amplitudes are cos θ = ${Math.cos(angle).toFixed(3)} and sin θ = ${Math.sin(angle).toFixed(3)}. Squared, they give the odds.`
+    );
   });
   document.getElementById('qubit-measure')!.addEventListener('click', () => {
     const ones = Array.from({ length: 100 }, () => Math.random() < Math.sin(angle) ** 2).filter(Boolean).length;
-    document.querySelector('#qubit-sim [data-out="note"]')!.textContent = `100 measurements gave 0 ${100 - ones} times and 1 ${ones} times.`;
+    document.querySelector('#qubit-sim [data-out="note"]')!.textContent =
+      `100 measurements gave 0 ${100 - ones} times and 1 ${ones} times.`;
   });
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -92,16 +130,24 @@ import Range from './Range.astro';
     return node;
   }
 
-  function drawComparison(sim: Sim, { quantum, classical, quantumWins, classicalWins }: Comparison, evaluations: number): void {
+  function drawComparison(
+    sim: Sim,
+    { quantum, classical, quantumWins, classicalWins }: Comparison,
+    evaluations: number
+  ): void {
     const left = 48;
     const right = 590;
     const top = 12;
     const bottom = 205;
-    const floor = Math.floor(Math.min(quantum[0], classical[0]) * 50) / 50;
+    const floor = Math.floor(Math.min(quantum[0]!, classical[0]!) * 50) / 50;
     const x = (i: number) => left + ((right - left) * i) / (quantum.length - 1);
     const y = (value: number) => bottom - ((bottom - top) * (value - floor)) / (1 - floor);
     const line = (values: number[], mark: string) => {
-      const node = element('polyline', { points: values.map((value, i) => `${x(i)},${y(value)}`).join(' '), fill: 'none', 'stroke-width': 2.5 });
+      const node = element('polyline', {
+        points: values.map((value, i) => `${x(i)},${y(value)}`).join(' '),
+        fill: 'none',
+        'stroke-width': 2.5,
+      });
       node.style.stroke = `var(--mark-${mark})`;
       return node;
     };
@@ -113,7 +159,11 @@ import Range from './Range.astro';
     }
     marks.push(
       element('text', { x: left, y: 230 }, '0'),
-      element('text', { x: right, y: 230, 'text-anchor': 'end' }, `${evaluations.toLocaleString('en-US')} solutions scored`),
+      element(
+        'text',
+        { x: right, y: 230, 'text-anchor': 'end' },
+        `${evaluations.toLocaleString('en-US')} solutions scored`
+      )
     );
     sim.part<SVGSVGElement>('chart').replaceChildren(...marks, line(classical, 'memory'), line(quantum, 'redis'));
     sim.out('caption', `Best value found so far, as a share of the exact answer. Average of ${RUNS} problems.`);

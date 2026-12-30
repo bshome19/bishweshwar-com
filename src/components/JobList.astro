@@ -9,26 +9,24 @@ const Heading = Astro.props.level === 2 ? 'h2' : 'h3';
 ---
 
 <ol class="jobs">
-  {
-    JOBS.map((job) => (
-      <li>
-        <p class="dates">
-          {job.start} – {job.end}
-        </p>
-        <div>
-          <Heading>
-            {job.role}, {job.company}
-          </Heading>
-          {job.via && <p class="muted">Through {job.via}</p>}
-          <ul>
-            {job.highlights.map((text) => (
-              <li>{text}</li>
-            ))}
-          </ul>
-        </div>
-      </li>
-    ))
-  }
+  {JOBS.map((job) => (
+    <li>
+      <p class="dates">
+        {job.start} – {job.end}
+      </p>
+      <div>
+        <Heading>
+          {job.role}, {job.company}
+        </Heading>
+        {job.via && <p class="muted">Through {job.via}</p>}
+        <ul>
+          {job.highlights.map((text) => (
+            <li>{text}</li>
+          ))}
+        </ul>
+      </div>
+    </li>
+  ))}
 </ol>
 
 <style>

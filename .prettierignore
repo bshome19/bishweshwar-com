@@ -1,0 +1,5 @@
+dist
+.astro
+package-lock.json
+# Prose and formulas are wrapped by hand
+*.md

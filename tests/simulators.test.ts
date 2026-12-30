@@ -106,7 +106,13 @@ describe('consistent hashing', () => {
 describe('cache', () => {
   const run = (over: Partial<CacheRun>) => {
     const { hits, misses } = runCache({
-      policy: 'lru', pattern: 'skewed', capacity: 500, keys: 10_000, requests: 50_000, seed: 1, ...over,
+      policy: 'lru',
+      pattern: 'skewed',
+      capacity: 500,
+      keys: 10_000,
+      requests: 50_000,
+      seed: 1,
+      ...over,
     });
     return hits / (hits + misses);
   };
@@ -154,7 +160,13 @@ describe('retries', () => {
 
 it('sizes a service with Little’s law', () => {
   const result = estimateCapacity({
-    dailyUsers: 8_640_000, readsPerUser: 9, writesPerUser: 1, payloadKb: 1, peakFactor: 1, latencyMs: 100, concurrencyPerServer: 50,
+    dailyUsers: 8_640_000,
+    readsPerUser: 9,
+    writesPerUser: 1,
+    payloadKb: 1,
+    peakFactor: 1,
+    latencyMs: 100,
+    concurrencyPerServer: 50,
   });
   expect(result.peakReads).toBeCloseTo(900);
   expect(result.inFlight).toBeCloseTo(100);

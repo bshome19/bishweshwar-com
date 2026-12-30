@@ -36,7 +36,8 @@ export const JOBS: Job[] = [
     role: 'Sr. Golang Developer',
     start: 'Oct 2024',
     end: 'Nov 2025',
-    summary: 'Control-plane services for the IBM Cloud VPC overlay network, including bare metal support in load balancers.',
+    summary:
+      'Control-plane services for the IBM Cloud VPC overlay network, including bare metal support in load balancers.',
     highlights: [
       'Built Go control-plane services for the IBM Cloud VPC overlay network, supporting Load Balancer for VPC and Virtual Private Endpoints.',
       'Designed and shipped bare metal server support for Private Path and Software-Defined Network Load Balancers, which previously supported only virtual servers.',

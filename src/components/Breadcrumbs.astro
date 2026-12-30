@@ -6,5 +6,11 @@ interface Props {
 ---
 
 <nav class="breadcrumbs" aria-label="Breadcrumbs">
-  <ol>{Astro.props.trail.map(({ name, href }) => <li><a href={href}>{name}</a></li>)}</ol>
+  <ol>
+    {Astro.props.trail.map(({ name, href }) => (
+      <li>
+        <a href={href}>{name}</a>
+      </li>
+    ))}
+  </ol>
 </nav>

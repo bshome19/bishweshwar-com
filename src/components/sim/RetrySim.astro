@@ -22,9 +22,18 @@ const { level } = Astro.props as { level?: 2 | 3 };
     />
   </Fragment>
   <dl class="figures">
-    <div><dt>Calls the server gets</dt><dd data-out="attempts"></dd></div>
-    <div><dt>Clients that succeed</dt><dd data-out="ok"></dd></div>
-    <div><dt>Biggest retry spike</dt><dd data-out="peak"></dd></div>
+    <div>
+      <dt>Calls the server gets</dt>
+      <dd data-out="attempts"></dd>
+    </div>
+    <div>
+      <dt>Clients that succeed</dt>
+      <dd data-out="ok"></dd>
+    </div>
+    <div>
+      <dt>Biggest retry spike</dt>
+      <dd data-out="peak"></dd>
+    </div>
   </dl>
   <figure>
     <div class="columns" data-out="chart" aria-hidden="true"></div>
@@ -59,14 +68,14 @@ const { level } = Astro.props as { level?: 2 | 3 };
         fill.style.height = `${(count / clients) * 100}%`;
         column.append(fill);
         return column;
-      }),
+      })
     );
     const times = (attempts / clients).toFixed(1);
     const advice = {
       immediate: 'Without a wait, every failure turns into another call at once.',
       exponential: 'The waits get longer, but all clients still come back together.',
       'full-jitter': 'Random waits spread the same retries out, so the server never sees them as one spike.',
-    }[v.strategy];
+    }[v.strategy!];
     sim.out('note', `The server handles ${times} times the original load. ${advice}`);
   });
 </script>

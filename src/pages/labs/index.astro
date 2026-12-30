@@ -9,7 +9,10 @@ const runnable = labs.filter((lab) => lab.data.simulator);
 const others = labs.filter((lab) => !lab.data.simulator);
 ---
 
-<BaseLayout title="Labs" description="Experiments in Go concurrency, failover, quantum-inspired search, Rust, AI test generation and cryptography.">
+<BaseLayout
+  title="Labs"
+  description="Experiments in Go concurrency, failover, quantum-inspired search, Rust, AI test generation and cryptography."
+>
   <div class="container page">
     <header class="page-header">
       <h1>Labs</h1>
@@ -18,23 +21,25 @@ const others = labs.filter((lab) => !lab.data.simulator);
       </p>
     </header>
     <section aria-labelledby="run-title">
-      <h2 id="run-title" class="group">Run in your browser</h2>
+      <h2 id="run-title" class="group">
+        Run in your browser
+      </h2>
       <ul class="tiles">
-        {
-          runnable.map((lab) => (
-            <li>
-              <h3>
-                <a href={labHref(lab)}>{lab.data.title}</a>
-              </h3>
-              <p>{lab.data.description}</p>
-              <p class="kind">{LAB_CATEGORIES[lab.data.category].title}</p>
-            </li>
-          ))
-        }
+        {runnable.map((lab) => (
+          <li>
+            <h3>
+              <a href={labHref(lab)}>{lab.data.title}</a>
+            </h3>
+            <p>{lab.data.description}</p>
+            <p class="kind">{LAB_CATEGORIES[lab.data.category].title}</p>
+          </li>
+        ))}
       </ul>
     </section>
     <section class="section" aria-labelledby="read-title">
-      <h2 id="read-title" class="group">Write-ups</h2>
+      <h2 id="read-title" class="group">
+        Write-ups
+      </h2>
       <LabRows labs={others} level={3} />
     </section>
   </div>

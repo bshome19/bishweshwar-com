@@ -27,7 +27,9 @@ const ids = new Map([...pages].map(([file, html]) => [urlOf(file), new Set(idsOf
 
 /** Finds the file for a path. Without its trailing slash, a page address would cause a redirect. */
 const resolves = (pathname) =>
-  pathname.endsWith('/') ? files.has(`${pathname.slice(1)}index.html`) : files.has(decodeURIComponent(pathname.slice(1)));
+  pathname.endsWith('/')
+    ? files.has(`${pathname.slice(1)}index.html`)
+    : files.has(decodeURIComponent(pathname.slice(1)));
 
 let links = 0;
 for (const [file, html] of pages) {
@@ -52,7 +54,8 @@ for (const [file, html] of pages) {
   check(/<title>[^<]+<\/title>/.test(html), `${url}: no title`);
   check(/<meta name="description" content="[^"]+"/.test(html), `${url}: no description`);
   check(/<meta property="og:image" content="[^"]+\.png"/.test(html), `${url}: no og:image`);
-  if (file !== '404.html') check(html.includes(`<link rel="canonical" href="${ORIGIN}${url}"`), `${url}: wrong canonical link`);
+  if (file !== '404.html')
+    check(html.includes(`<link rel="canonical" href="${ORIGIN}${url}"`), `${url}: wrong canonical link`);
   for (const [img] of markup.matchAll(/<img\b[^>]*>/g)) check(/\salt=/.test(img), `${url}: image without alt text`);
 
   const pageIds = idsOf(html);
@@ -82,10 +85,18 @@ for (const line of read('_redirects').trim().split('\n')) {
 const headers = read('_headers');
 check(/script-src 'self';/.test(headers), '_headers: script-src must be exactly self');
 check(/Strict-Transport-Security:/.test(headers), '_headers: no HSTS');
-check(/\/_astro\/\*\n\s+Cache-Control: public, max-age=31536000, immutable/.test(headers), '_headers: assets are not cached');
+check(
+  /\/_astro\/\*\n\s+Cache-Control: public, max-age=31536000, immutable/.test(headers),
+  '_headers: assets are not cached'
+);
+
+const expires = /^Expires: (.+)$/m.exec(read('.well-known/security.txt'))?.[1];
+check(Date.parse(expires) > Date.now(), '.well-known/security.txt: it has expired, so set a new Expires date');
 
 const search = /<script[^>]*id="learn-search-data"[^>]*>([\s\S]*?)<\/script>/.exec(pages.get('learn/index.html'));
-const concepts = JSON.parse(search?.[1] ?? '[]').filter((item) => item.href.startsWith('/learn/interview-map/?concept='));
+const concepts = JSON.parse(search?.[1] ?? '[]').filter((item) =>
+  item.href.startsWith('/learn/interview-map/?concept=')
+);
 check(concepts.length === 40, `/learn/: the search has ${concepts.length} of 40 map topics`);
 
 check(read('robots.txt').includes(`Sitemap: ${ORIGIN}/sitemap-index.xml`), 'robots.txt: no sitemap');

@@ -62,7 +62,7 @@ export function createLimiter(algorithm: Algorithm, limit: number, windowMs: num
       const log: number[] = [];
       return {
         allow(now) {
-          while (log.length > 0 && log[0] <= now - windowMs) log.shift();
+          while (log.length > 0 && log[0]! <= now - windowMs) log.shift();
           if (log.length >= limit) return false;
           log.push(now);
           return true;
@@ -94,7 +94,7 @@ export function worstWindow(allowedAt: number[], windowMs: number): number {
   let worst = 0;
   let start = 0;
   allowedAt.forEach((at, end) => {
-    while (allowedAt[start] <= at - windowMs) start += 1;
+    while (allowedAt[start]! <= at - windowMs) start += 1;
     worst = Math.max(worst, end - start + 1);
   });
   return worst;

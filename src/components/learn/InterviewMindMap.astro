@@ -19,8 +19,12 @@ import '../../styles/mindmap.css';
         aria-label="Search the map"
         autocomplete="off"
       />
-      <kbd id="mm-search-kbd" class="mm-search-kbd" aria-hidden="true">/</kbd>
-      <button id="mm-search-clear" type="button" class="mm-search-clear" aria-label="Clear search">&times;</button>
+      <kbd id="mm-search-kbd" class="mm-search-kbd" aria-hidden="true">
+        /
+      </kbd>
+      <button id="mm-search-clear" type="button" class="mm-search-clear" aria-label="Clear search">
+        &times;
+      </button>
       <div id="mm-search-dropdown" class="mm-search-dropdown"></div>
     </div>
   </div>
@@ -28,14 +32,28 @@ import '../../styles/mindmap.css';
   <div class="mm-filter-bar">
     <div id="mm-pillar-pills" class="mm-pillar-pills" role="group" aria-label="Filter by topic"></div>
     <div class="mm-actions">
-      <button id="mm-expand-all-btn" type="button" class="mm-btn mm-map-only">Open all</button>
-      <button id="mm-collapse-all-btn" type="button" class="mm-btn mm-map-only">Close all</button>
-      <button id="mm-self-test-btn" type="button" class="mm-btn" aria-pressed="false">Hide answers</button>
-      <button id="mm-glossary-btn" type="button" class="mm-btn">Glossary</button>
+      <button id="mm-expand-all-btn" type="button" class="mm-btn mm-map-only">
+        Open all
+      </button>
+      <button id="mm-collapse-all-btn" type="button" class="mm-btn mm-map-only">
+        Close all
+      </button>
+      <button id="mm-self-test-btn" type="button" class="mm-btn" aria-pressed="false">
+        Hide answers
+      </button>
+      <button id="mm-glossary-btn" type="button" class="mm-btn">
+        Glossary
+      </button>
       <div class="mm-mastery">
-        <span><strong id="mm-mastered-count">0</strong> of {TOTAL_MIND_MAP_CONCEPTS} known</span>
-        <div class="mm-progress-track" aria-hidden="true"><div id="mm-progress-fill" class="mm-progress-fill"></div></div>
-        <button id="mm-reset-progress-btn" type="button" class="mm-reset-btn">Reset</button>
+        <span>
+          <strong id="mm-mastered-count">0</strong> of {TOTAL_MIND_MAP_CONCEPTS} known
+        </span>
+        <div class="mm-progress-track" aria-hidden="true">
+          <div id="mm-progress-fill" class="mm-progress-fill"></div>
+        </div>
+        <button id="mm-reset-progress-btn" type="button" class="mm-reset-btn">
+          Reset
+        </button>
       </div>
     </div>
   </div>
@@ -47,39 +65,49 @@ import '../../styles/mindmap.css';
         <div id="mm-nodes-layer" class="mm-nodes-layer"></div>
       </div>
       <div class="mm-zoom-controls" role="group" aria-label="Zoom">
-        <button id="mm-zoom-out-btn" type="button" class="mm-btn" aria-label="Zoom out">&minus;</button>
-        <span id="mm-zoom-pct" class="mm-zoom-pct">100%</span>
-        <button id="mm-zoom-in-btn" type="button" class="mm-btn" aria-label="Zoom in">+</button>
-        <button id="mm-fit-btn" type="button" class="mm-btn">Fit</button>
-        <button id="mm-reset-view-btn" type="button" class="mm-btn">Reset view</button>
+        <button id="mm-zoom-out-btn" type="button" class="mm-btn" aria-label="Zoom out">
+          &minus;
+        </button>
+        <span id="mm-zoom-pct" class="mm-zoom-pct">
+          100%
+        </span>
+        <button id="mm-zoom-in-btn" type="button" class="mm-btn" aria-label="Zoom in">
+          +
+        </button>
+        <button id="mm-fit-btn" type="button" class="mm-btn">
+          Fit
+        </button>
+        <button id="mm-reset-view-btn" type="button" class="mm-btn">
+          Reset view
+        </button>
       </div>
       <p class="mm-canvas-hint">Drag to move. Pinch, or hold Ctrl and scroll, to zoom.</p>
     </div>
 
     <div class="mm-outline">
-      {
-        INTERVIEW_MIND_MAP_PILLARS.map((pillar) => (
-          <section>
-            <h2>{pillar.title}</h2>
-            <ul>
-              {pillar.nodes.map((node) => (
-                <li>
-                  <a href={`/learn/interview-map/?concept=${node.id}`} data-concept={node.id}>
-                    {node.title}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))
-      }
+      {INTERVIEW_MIND_MAP_PILLARS.map((pillar) => (
+        <section>
+          <h2>{pillar.title}</h2>
+          <ul>
+            {pillar.nodes.map((node) => (
+              <li>
+                <a href={`/learn/interview-map/?concept=${node.id}`} data-concept={node.id}>
+                  {node.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   </div>
 
   <div id="mm-drawer-backdrop" class="mm-drawer-backdrop"></div>
   <aside id="mm-detail-drawer" class="mm-detail-drawer" role="dialog" aria-modal="true" aria-label="Topic" inert>
     <div class="mm-drawer-header">
-      <button id="mm-close-drawer-btn" type="button" class="mm-btn">Close</button>
+      <button id="mm-close-drawer-btn" type="button" class="mm-btn">
+        Close
+      </button>
     </div>
     <div id="mm-drawer-body" class="mm-drawer-body"></div>
   </aside>
@@ -88,7 +116,9 @@ import '../../styles/mindmap.css';
     <div class="mm-modal-box" role="dialog" aria-modal="true" aria-labelledby="mm-glossary-title">
       <div class="mm-modal-header">
         <h2 id="mm-glossary-title">Glossary</h2>
-        <button id="mm-close-glossary-btn" type="button" class="mm-btn">Close</button>
+        <button id="mm-close-glossary-btn" type="button" class="mm-btn">
+          Close
+        </button>
       </div>
       <div class="mm-modal-search">
         <input

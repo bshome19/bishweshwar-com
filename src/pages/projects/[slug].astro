@@ -12,26 +12,36 @@ const { title, description, technologies, github, docs, facts } = project.data;
 const { Content, headings } = await render(project);
 ---
 
-<ArticleLayout {title} {description} {headings} trail={[{ name: 'Projects', href: '/projects/' }]} schemaType="SoftwareSourceCode">
+<ArticleLayout
+  {title}
+  {description}
+  {headings}
+  trail={[{ name: 'Projects', href: '/projects/' }]}
+  schemaType="SoftwareSourceCode"
+>
   <Fragment slot="meta">
     <p>Built with {technologies.join(', ')}</p>
-    {
-      (github || docs) && (
-        <p class="actions">
-          {github && (
-            <a class="btn btn-primary" href={github}>
-              Code on GitHub
-            </a>
-          )}
-          {docs && (
-            <a class="btn" href={docs}>
-              Documentation
-            </a>
-          )}
-        </p>
-      )
-    }
+    {(github || docs) && (
+      <p class="actions">
+        {github && (
+          <a class="btn btn-primary" href={github}>
+            Code on GitHub
+          </a>
+        )}
+        {docs && (
+          <a class="btn" href={docs}>
+            Documentation
+          </a>
+        )}
+      </p>
+    )}
   </Fragment>
-  {facts.length > 0 && <ul>{facts.map((fact) => <li>{fact}</li>)}</ul>}
+  {facts.length > 0 && (
+    <ul>
+      {facts.map((fact) => (
+        <li>{fact}</li>
+      ))}
+    </ul>
+  )}
   <Content />
 </ArticleLayout>

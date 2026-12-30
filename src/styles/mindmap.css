@@ -285,7 +285,10 @@
   padding: 0.45rem 0.7rem;
   font: inherit;
   line-height: 1.2;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), opacity var(--transition-fast);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    opacity var(--transition-fast);
   color: var(--text-primary);
   text-align: left;
   background: var(--bg-surface);
@@ -412,7 +415,9 @@
 .mm-drawer-backdrop {
   visibility: hidden;
   opacity: 0;
-  transition: opacity var(--transition-normal), visibility var(--transition-normal);
+  transition:
+    opacity var(--transition-normal),
+    visibility var(--transition-normal);
 }
 
 .mm-drawer-backdrop.open {
@@ -431,7 +436,9 @@
   background: var(--bg-surface);
   box-shadow: var(--shadow-lg);
   transform: translateX(100%);
-  transition: transform var(--transition-normal), visibility var(--transition-normal);
+  transition:
+    transform var(--transition-normal),
+    visibility var(--transition-normal);
 }
 
 .mm-detail-drawer.open {

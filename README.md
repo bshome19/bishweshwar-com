@@ -19,7 +19,9 @@ npm run dev
 | `npm run build` | Writes the site to `dist/` |
 | `npm run preview` | Serves `dist/` |
 | `npm run check` | Checks types in `.astro` and `.ts` files |
-| `npm run test:unit` | Tests the simulators and the interview map data |
+| `npm run lint` | Runs ESLint and checks formatting |
+| `npm run format` | Formats the code with Prettier |
+| `npm run test:unit` | Tests the simulators and the interview map |
 | `npm run test:site` | Checks the built site: links, anchors, metadata, formulas and the security policy |
 | `npm test` | Runs both tests. Build first |
 

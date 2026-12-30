@@ -31,9 +31,9 @@ export function createKnapsack(items: number, seed: number): Knapsack {
 export function solveExactly({ weights, values, capacity }: Knapsack): number {
   const best = new Array<number>(capacity + 1).fill(0);
   weights.forEach((weight, i) => {
-    for (let c = capacity; c >= weight; c -= 1) best[c] = Math.max(best[c], best[c - weight] + values[i]);
+    for (let c = capacity; c >= weight; c -= 1) best[c] = Math.max(best[c]!, best[c - weight]! + values[i]!);
   });
-  return best[capacity];
+  return best[capacity]!;
 }
 
 /** Drops random items until the selection fits, then returns its value. */
@@ -42,15 +42,15 @@ function repair(bits: Uint8Array, { weights, values, capacity }: Knapsack, rng: 
   let value = 0;
   bits.forEach((bit, i) => {
     if (!bit) return;
-    weight += weights[i];
-    value += values[i];
+    weight += weights[i]!;
+    value += values[i]!;
   });
   while (weight > capacity) {
     const i = Math.floor(rng() * bits.length);
     if (!bits[i]) continue;
     bits[i] = 0;
-    weight -= weights[i];
-    value -= values[i];
+    weight -= weights[i]!;
+    value -= values[i]!;
   }
   return value;
 }
@@ -70,7 +70,7 @@ export function quantumInspired(problem: Knapsack, options: SearchOptions): Sear
   let bestBits = new Uint8Array(n);
   const history: SearchResult['history'] = [];
 
-  for (let used = 0; used + options.population <= options.evaluations; ) {
+  for (let used = 0; used + options.population <= options.evaluations;) {
     for (const genes of angles) {
       const bits = Uint8Array.from(genes, (angle) => (rng() < Math.sin(angle) ** 2 ? 1 : 0));
       const value = repair(bits, problem, rng);
@@ -80,7 +80,7 @@ export function quantumInspired(problem: Knapsack, options: SearchOptions): Sear
       }
       for (let i = 0; i < n; i += 1) {
         if (bits[i] === bestBits[i]) continue;
-        const next = genes[i] + (bestBits[i] ? step : -step);
+        const next = genes[i]! + (bestBits[i] ? step : -step);
         genes[i] = Math.min(Math.PI / 2 - margin, Math.max(margin, next));
       }
     }
@@ -96,23 +96,24 @@ export function classicalGenetic(problem: Knapsack, options: SearchOptions): Sea
   const n = problem.weights.length;
   const score = (bits: Uint8Array) => ({ bits, value: repair(bits, problem, rng) });
   let people = Array.from({ length: options.population }, () =>
-    score(Uint8Array.from({ length: n }, () => (rng() < 0.5 ? 1 : 0))),
+    score(Uint8Array.from({ length: n }, () => (rng() < 0.5 ? 1 : 0)))
   );
   const fittest = () => people.reduce((a, b) => (b.value > a.value ? b : a));
   const pick = () => {
-    const a = people[Math.floor(rng() * people.length)];
-    const b = people[Math.floor(rng() * people.length)];
+    const a = people[Math.floor(rng() * people.length)]!;
+    const b = people[Math.floor(rng() * people.length)]!;
     return a.value >= b.value ? a : b;
   };
 
   let best = fittest();
   const history = [{ evaluations: options.population, best: best.value }];
-  for (let used = options.population; used + options.population <= options.evaluations; ) {
+  for (let used = options.population; used + options.population <= options.evaluations;) {
     const next = [best];
     while (next.length < options.population + 1) {
-      const [mother, father] = [pick(), pick()];
+      const mother = pick();
+      const father = pick();
       const child = Uint8Array.from({ length: n }, (_, i) => {
-        const bit = rng() < 0.5 ? mother.bits[i] : father.bits[i];
+        const bit = rng() < 0.5 ? mother.bits[i]! : father.bits[i]!;
         return rng() < 1 / n ? 1 - bit : bit;
       });
       next.push(score(child));
@@ -157,8 +158,8 @@ export function compareSearches({ items, runs, ...options }: CompareOptions): Co
     if (quantum.best > classical.best) result.quantumWins += 1;
     if (classical.best > quantum.best) result.classicalWins += 1;
     for (let i = 0; i < steps; i += 1) {
-      result.quantum[i] += quantum.history[i].best / optimum / runs;
-      result.classical[i] += classical.history[i].best / optimum / runs;
+      result.quantum[i] = result.quantum[i]! + quantum.history[i]!.best / optimum / runs;
+      result.classical[i] = result.classical[i]! + classical.history[i]!.best / optimum / runs;
     }
   }
   return result;

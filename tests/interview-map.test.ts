@@ -6,7 +6,7 @@ const nodes = INTERVIEW_MIND_MAP_PILLARS.flatMap((pillar) => pillar.nodes);
 const lessons = new Set(
   globSync('src/content/learn/*/*.md').map((file) => {
     const [track, name] = file.split('/').slice(-2);
-    return `/learn/${track}/${name.replace(/^\d+-/, '').replace(/\.md$/, '')}/`;
+    return `/learn/${track}/${name!.replace(/^\d+-/, '').replace(/\.md$/, '')}/`;
   })
 );
 
@@ -25,5 +25,5 @@ test('ids and glossary terms are unique, because saved progress refers to them',
 test.each(nodes.map((n) => [n.id, n] as const))('%s is complete and links to a real lesson', (_id, node) => {
   expect(node.points.length).toBeGreaterThanOrEqual(3);
   for (const text of [node.title, node.trap, node.question]) expect(text.trim()).not.toBe('');
-  if (node.lessonUrl) expect(lessons).toContain(node.lessonUrl);
+  expect(lessons).toContain(node.lessonUrl);
 });

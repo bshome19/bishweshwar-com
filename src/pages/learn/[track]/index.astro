@@ -26,12 +26,10 @@ const { title, description } = LEARN_TRACKS[track];
       <p class="lead">{description}</p>
     </header>
     <LessonRows {lessons} />
-    {
-      next && (
-        <p style="margin-top: 2rem">
-          Next track: <a href={trackHref(next)}>{LEARN_TRACKS[next].title}</a>
-        </p>
-      )
-    }
+    {next && (
+      <p style="margin-top: 2rem">
+        Next track: <a href={trackHref(next)}>{LEARN_TRACKS[next].title}</a>
+      </p>
+    )}
   </div>
 </BaseLayout>
