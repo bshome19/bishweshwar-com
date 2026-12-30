@@ -86,7 +86,7 @@ export function computeMindMapLayout(
     let cursorY = -totalH / 2;
 
     sidePillars.forEach((p, idx) => {
-      const blockH = heights[idx];
+      const blockH = heights[idx]!;
       const py = cursorY + blockH / 2;
       const px =
         direction === 'right'

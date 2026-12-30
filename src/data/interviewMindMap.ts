@@ -6,7 +6,7 @@ export interface MindMapConcept {
   points: string[];
   trap: string;
   question: string;
-  lessonUrl?: string;
+  lessonUrl: string;
 }
 
 export interface MindMapPillar {
@@ -186,6 +186,7 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
         ],
         trap: 'Using `OFFSET` on live event tables causes duplicate or skipped records whenever new rows arrive while a user pages forward.',
         question: 'Why does deep `OFFSET` pagination degrade linearly with page number, and how does keyset pagination fix both performance and consistency?',
+        lessonUrl: '/learn/apis/idempotency-and-api-versioning/',
       },
       {
         id: 'db-lsm',
@@ -278,6 +279,7 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
         ],
         trap: 'Adding a custom NACL rule without allowing outbound ephemeral ports `1024–65535` silently drops all return TCP/HTTPS responses.',
         question: 'Explain three key differences between AWS Security Groups and NACLs, and why stateless NACLs can break return traffic.',
+        lessonUrl: '/learn/cloud/cloud-primitives-and-cost-optimization/',
       },
       {
         id: 'aws-lb',
@@ -289,6 +291,7 @@ export const INTERVIEW_MIND_MAP_PILLARS: MindMapPillar[] = [
         ],
         trap: 'AWS WAF cannot attach directly to an NLB, and ALB cannot route raw UDP or non-HTTP TCP protocols.',
         question: 'When would you place an NLB instead of an ALB in front of a cloud backend service?',
+        lessonUrl: '/learn/networking/transport-protocols-tcp-udp/',
       },
       {
         id: 'aws-iam',

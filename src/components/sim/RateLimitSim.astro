@@ -93,7 +93,7 @@ const names = {
         `allows ${allowed.length} of ${arrivals.length}, at most ${worstWindow(allowed, 1000)} in any one second`,
       );
     }
-    sim.out('note', NOTES[v.pattern]);
+    sim.out('note', NOTES[v.pattern!]!);
   });
 </script>
 

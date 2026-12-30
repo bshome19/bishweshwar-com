@@ -84,6 +84,9 @@ check(/script-src 'self';/.test(headers), '_headers: script-src must be exactly 
 check(/Strict-Transport-Security:/.test(headers), '_headers: no HSTS');
 check(/\/_astro\/\*\n\s+Cache-Control: public, max-age=31536000, immutable/.test(headers), '_headers: assets are not cached');
 
+const expires = /^Expires: (.+)$/m.exec(read('.well-known/security.txt'))?.[1];
+check(Date.parse(expires) > Date.now(), '.well-known/security.txt: it has expired, so set a new Expires date');
+
 const search = /<script[^>]*id="learn-search-data"[^>]*>([\s\S]*?)<\/script>/.exec(pages.get('learn/index.html'));
 const concepts = JSON.parse(search?.[1] ?? '[]').filter((item) => item.href.startsWith('/learn/interview-map/?concept='));
 check(concepts.length === 40, `/learn/: the search has ${concepts.length} of 40 map topics`);

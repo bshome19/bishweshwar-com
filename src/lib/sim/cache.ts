@@ -26,7 +26,7 @@ function zipf(keys: number, rng: () => number): () => number {
     let high = keys - 1;
     while (low < high) {
       const mid = (low + high) >> 1;
-      if (cumulative[mid] < target) low = mid + 1;
+      if (cumulative[mid]! < target) low = mid + 1;
       else high = mid;
     }
     return low;

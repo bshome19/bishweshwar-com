@@ -36,7 +36,8 @@ export function runRetries(config: RetryConfig): RetryResult {
     for (let attempt = 0; attempt <= config.maxRetries; attempt += 1) {
       if (attempt > 0) at += SLOT_MS + delayBefore(attempt, config, rng);
       result.attempts += 1;
-      result.slots[Math.min(SLOTS - 1, Math.floor(at / SLOT_MS))] += 1;
+      const slot = Math.min(SLOTS - 1, Math.floor(at / SLOT_MS));
+      result.slots[slot] = result.slots[slot]! + 1;
       if (rng() >= config.failureRate) {
         result.succeeded += 1;
         break;

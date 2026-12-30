@@ -97,7 +97,7 @@ import Range from './Range.astro';
     const right = 590;
     const top = 12;
     const bottom = 205;
-    const floor = Math.floor(Math.min(quantum[0], classical[0]) * 50) / 50;
+    const floor = Math.floor(Math.min(quantum[0]!, classical[0]!) * 50) / 50;
     const x = (i: number) => left + ((right - left) * i) / (quantum.length - 1);
     const y = (value: number) => bottom - ((bottom - top) * (value - floor)) / (1 - floor);
     const line = (values: number[], mark: string) => {

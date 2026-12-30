@@ -5,11 +5,11 @@ import { getLessons, jsonForScript, lessonHref } from '../../lib/content';
 
 const lessons = await getLessons();
 const items = [
-  ...lessons.map(({ data }, i) => ({
-    title: data.title,
-    href: lessonHref(lessons[i]),
-    where: LEARN_TRACKS[data.track].title,
-    words: [data.description, ...data.concepts, ...data.tags].join(' '),
+  ...lessons.map((lesson) => ({
+    title: lesson.data.title,
+    href: lessonHref(lesson),
+    where: LEARN_TRACKS[lesson.data.track].title,
+    words: [lesson.data.description, ...lesson.data.concepts, ...lesson.data.tags].join(' '),
   })),
   ...INTERVIEW_MIND_MAP_PILLARS.flatMap((pillar) =>
     pillar.nodes.map((node) => ({

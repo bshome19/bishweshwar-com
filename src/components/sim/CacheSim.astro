@@ -60,6 +60,6 @@ const { level } = Astro.props as { level?: 2 | 3 };
       sim.part('bars'),
       rates.map(({ label, rate }) => ({ label, share: rate, text: `${percent(rate, 1)} hits` })),
     );
-    sim.out('note', `With LRU, ${integer((1 - rates[0].rate) * 1000)} of every 1,000 reads reach the database. ${NOTES[v.pattern]}`);
+    sim.out('note', `With LRU, ${integer((1 - rates[0]!.rate) * 1000)} of every 1,000 reads reach the database. ${NOTES[v.pattern!]}`);
   });
 </script>

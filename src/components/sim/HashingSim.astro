@@ -37,7 +37,7 @@ const { level } = Astro.props as { level?: 2 | 3 };
     const largest = Math.max(...held);
     drawBars(
       sim.part('shares'),
-      nodes.map((label, i) => ({ label, share: held[i] / largest, text: `${integer(held[i])} keys` })),
+      nodes.map((label, i) => ({ label, share: held[i]! / largest, text: `${integer(held[i]!)} keys` })),
     );
 
     const more = servers(count + 1);

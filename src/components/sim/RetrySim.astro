@@ -66,7 +66,7 @@ const { level } = Astro.props as { level?: 2 | 3 };
       immediate: 'Without a wait, every failure turns into another call at once.',
       exponential: 'The waits get longer, but all clients still come back together.',
       'full-jitter': 'Random waits spread the same retries out, so the server never sees them as one spike.',
-    }[v.strategy];
+    }[v.strategy!];
     sim.out('note', `The server handles ${times} times the original load. ${advice}`);
   });
 </script>

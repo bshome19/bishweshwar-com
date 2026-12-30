@@ -78,7 +78,7 @@ export class FailoverSim {
   }
 
   private decide(server: number, at: number): Decision {
-    const breaker = this.breakers[server];
+    const breaker = this.breakers[server]!;
     let redisError = false;
     if (breaker.allow(at)) {
       if (this.redisUp) {
@@ -88,6 +88,6 @@ export class FailoverSim {
       breaker.failure(at);
       redisError = true;
     }
-    return { at, server, source: 'memory', allowed: this.memory[server].allow(at), redisError };
+    return { at, server, source: 'memory', allowed: this.memory[server]!.allow(at), redisError };
   }
 }

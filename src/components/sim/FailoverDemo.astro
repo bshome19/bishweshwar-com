@@ -108,7 +108,8 @@
     function report(): void {
       sim.states.forEach((state, i) => {
         const text = { closed: 'via Redis', open: 'from memory', 'half-open': 'trying Redis' }[state];
-        if (labels[i].textContent !== text) labels[i].textContent = text;
+        const label = labels[i]!;
+        if (label.textContent !== text) label.textContent = text;
       });
       const second = Math.floor(sim.now / 1000) * 1000;
       const allowed = decisions.filter((d) => d.allowed && d.at >= second - 1000 && d.at < second).length;
@@ -155,7 +156,7 @@
     });
 
     new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+      visible = entry!.isIntersecting;
       schedule();
     }).observe(root);
     new ResizeObserver(draw).observe(canvas);

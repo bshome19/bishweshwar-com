@@ -33,10 +33,10 @@ export function ownerOf(ring: RingPoint[], key: string): string {
   let high = ring.length;
   while (low < high) {
     const mid = (low + high) >> 1;
-    if (ring[mid].position < target) low = mid + 1;
+    if (ring[mid]!.position < target) low = mid + 1;
     else high = mid;
   }
-  return ring[low % ring.length].node;
+  return ring[low % ring.length]!.node;
 }
 
 export function assign(keys: string[], nodes: string[], virtualNodes: number): string[] {
@@ -45,7 +45,7 @@ export function assign(keys: string[], nodes: string[], virtualNodes: number): s
 }
 
 export function assignModulo(keys: string[], nodes: string[]): string[] {
-  return keys.map((key) => nodes[hash32(key) % nodes.length]);
+  return keys.map((key) => nodes[hash32(key) % nodes.length]!);
 }
 
 export function countMoved(before: string[], after: string[]): number {
